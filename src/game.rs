@@ -40,6 +40,23 @@ pub struct Producer {
     pub cost: f64,
     pub rate: f64,
 }
+const PRICE_INCREASE: f64 = 0.15;
+
+// powi can round differently for constant and runtime exponents. Use the same
+// multiplication order so fixed and Max quotes agree at the purchase boundary.
+fn price_multiplier(mut levels: u32) -> f64 {
+    let mut result = 1.;
+    let mut factor = 1. + PRICE_INCREASE;
+    while levels > 0 {
+        if levels & 1 != 0 {
+            result *= factor;
+        }
+        factor *= factor;
+        levels >>= 1;
+    }
+    result
+}
+
 pub fn producers() -> Vec<Producer> {
     fs::read_to_string("producers.txt")
         .expect("Missing producers.txt")
@@ -261,11 +278,11 @@ impl Game {
         self.total = (self.total + v).min(f64::MAX)
     }
     pub fn quote(&self, p: &[Producer], i: usize, mode: usize) -> (u32, f64) {
-        let first = p[i].cost * self.coop.factor(11) * 1.15f64.powi(self.n[i] as i32);
+        let first = p[i].cost * self.coop.factor(11) * price_multiplier(self.n[i]);
         let mut n = match mode {
             0 => 1,
             1 => 10,
-            _ => ((self.eggs * 0.15 / first).ln_1p() / 1.15f64.ln())
+            _ => ((self.eggs * PRICE_INCREASE / first).ln_1p() / (1. + PRICE_INCREASE).ln())
                 .floor()
                 .max(1.) as u32,
         };
@@ -274,7 +291,7 @@ impl Game {
             if q == 1 {
                 first.ceil()
             } else {
-                (first * ((1.15f64.powi(q as i32) - 1.) / 0.15) - 1e-7).ceil()
+                (first * ((price_multiplier(q) - 1.) / PRICE_INCREASE) - 1e-7).ceil()
             }
         };
         // Logarithms can round either way at an exact purchase boundary.
