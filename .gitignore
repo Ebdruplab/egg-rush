@@ -1,0 +1,10 @@
+/target
+/save.txt
+/save.tmp
+/EggRush.exe
+/egg-rush
+
+/save.bak
+/backup.tmp
+/dist/
+.DS_Store

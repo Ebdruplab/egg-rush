@@ -1,0 +1,320 @@
+First crack|taps|1|Lifetime taps
+Nest egg|eggs|10|Lifetime eggs
+Helping hand|count|1|Producer levels
+Tailor|clothes|1|Garments owned
+Good rhythm|best|10|Best tap streak
+Knight|wins|1|Trials won
+Ten pecks|taps|10|Lifetime taps
+First basket|eggs|100|Lifetime eggs
+Work crew|count|10|Producer levels
+No pause|best|75|Best tap streak
+Small village|types|3|Producer types
+Quick claws|taps|50|Lifetime taps
+Busy beak|taps|100|Lifetime taps
+Drum roll|taps|250|Lifetime taps
+Coop drummer|taps|500|Lifetime taps
+Thousand taps|taps|1000|Lifetime taps
+Peck parade|taps|2500|Lifetime taps
+Steel talon|taps|5000|Lifetime taps
+Thunder beak|taps|10000|Lifetime taps
+Lightning claws|taps|25000|Lifetime taps
+Peck legend|taps|50000|Lifetime taps
+Egg peddler|eggs|1000|Lifetime eggs
+Shell trader|eggs|10000|Lifetime eggs
+Market day|eggs|100000|Lifetime eggs
+Egg baron|eggs|1000000.0|Lifetime eggs
+Farm fortune|eggs|10000000.0|Lifetime eggs
+Shell treasury|eggs|100000000.0|Lifetime eggs
+High lord|eggs|1000000000.0|Lifetime eggs
+Trillionaire|eggs|1000000000000.0|Lifetime eggs
+Egg dynasty|eggs|1000000000000000.0|Lifetime eggs
+Endless harvest|eggs|1e+18|Lifetime eggs
+Cosmic yolk|eggs|1e+21|Lifetime eggs
+Golden age|eggs|1e+24|Lifetime eggs
+Shell eternity|eggs|1e+27|Lifetime eggs
+Infinite coop|eggs|1e+30|Lifetime eggs
+Star harvest|eggs|1e+32|Lifetime eggs
+Final dozen|eggs|1e+33|Lifetime eggs
+Lance bearer|wins|3|Trials won
+Coop defender|wins|5|Trials won
+Tourney regular|wins|10|Trials won
+Shield captain|wins|15|Trials won
+Trial veteran|wins|20|Trials won
+Champion|wins|30|Trials won
+King's guard|wins|50|Trials won
+Royal paladin|wins|75|Trials won
+Grand marshal|wins|100|Trials won
+First fittings|clothes|4|Garments owned
+Hat stand|clothes|10|Garments owned
+Dapper hen|clothes|20|Garments owned
+Royal tailor|clothes|40|Garments owned
+Costume ball|clothes|60|Garments owned
+Style icon|clothes|80|Garments owned
+Grand wardrobe|clothes|100|Garments owned
+Plume curator|clothes|130|Garments owned
+Full collection|clothes|160|Garments owned
+Full coop|count|50|Producer levels
+Barn raiser|count|100|Producer levels
+Flock keeper|count|500|Producer levels
+Hen tycoon|count|1000|Producer levels
+Coop emperor|count|3000|Producer levels
+Double beat|best|20|Best tap streak
+Full speed|best|40|Best tap streak
+Perfect cadence|best|100|Best tap streak
+Farmstead|types|6|Producer types
+Market town|types|12|Producer types
+Coop city|types|20|Producer types
+Every trade|types|30|Producer types
+New lands|tier|1|Realm tier
+Rosewood Citadel|tier|2|Realm tier
+Moonwatch Castle|tier|3|Realm tier
+Frostspire Palace|tier|4|Realm tier
+Sovereign|tier|5|Realm tier
+Emerald Vale|tier|6|Realm tier
+Copper Harbor|tier|7|Realm tier
+Amethyst Reach|tier|8|Realm tier
+Dragon Crag|tier|9|Realm tier
+Starlit Abbey|tier|10|Realm tier
+Cloud Court|tier|11|Realm tier
+Gilded Dunes|tier|12|Realm tier
+Thornwild|tier|13|Realm tier
+Aurora Fjord|tier|14|Realm tier
+Ember Sanctum|tier|15|Realm tier
+Astral Gardens|tier|16|Realm tier
+Dawn Empire|tier|17|Realm tier
+Honeycomb Hills|tier|18|Realm tier
+Rooster Bay|tier|19|Realm tier
+Silverwing Heights|tier|20|Realm tier
+Jade Hatchery|tier|21|Realm tier
+Eclipse Roost|tier|22|Realm tier
+Golden Egg Citadel|tier|23|Realm tier
+Chick Clicker I|p0|10|Producer level
+Chick Clicker II|p0|50|Producer level
+Chicken Farm I|p1|10|Producer level
+Chicken Farm II|p1|50|Producer level
+Egg Sorter I|p2|10|Producer level
+Egg Sorter II|p2|50|Producer level
+Hatchery Lab I|p3|10|Producer level
+Hatchery Lab II|p3|50|Producer level
+Egg Factory I|p4|10|Producer level
+Egg Factory II|p4|50|Producer level
+Rocket Coop I|p5|10|Producer level
+Rocket Coop II|p5|50|Producer level
+Planet Roost I|p6|10|Producer level
+Planet Roost II|p6|50|Producer level
+Hen Galaxy I|p7|10|Producer level
+Hen Galaxy II|p7|50|Producer level
+Egg Universe I|p8|10|Producer level
+Egg Universe II|p8|50|Producer level
+Henhouse I|p9|10|Producer level
+Henhouse II|p9|50|Producer level
+Feed Mill I|p10|10|Producer level
+Feed Mill II|p10|50|Producer level
+Egg Bakery I|p11|10|Producer level
+Egg Bakery II|p11|50|Producer level
+Beak Forge I|p12|10|Producer level
+Beak Forge II|p12|50|Producer level
+Hen Abbey I|p13|10|Producer level
+Hen Abbey II|p13|50|Producer level
+Rooster Guild I|p14|10|Producer level
+Rooster Guild II|p14|50|Producer level
+Coop Tower I|p15|10|Producer level
+Coop Tower II|p15|50|Producer level
+Egg Mint I|p16|10|Producer level
+Egg Mint II|p16|50|Producer level
+Cloud Coop I|p17|10|Producer level
+Cloud Coop II|p17|50|Producer level
+Shell Forge I|p18|10|Producer level
+Shell Forge II|p18|50|Producer level
+Drake Nest I|p19|10|Producer level
+Drake Nest II|p19|50|Producer level
+Chick Spire I|p20|10|Producer level
+Chick Spire II|p20|50|Producer level
+Hen Temple I|p21|10|Producer level
+Hen Temple II|p21|50|Producer level
+Egg Vault I|p22|10|Producer level
+Egg Vault II|p22|50|Producer level
+Roost Tree I|p23|10|Producer level
+Roost Tree II|p23|50|Producer level
+Feather Fort I|p24|10|Producer level
+Feather Fort II|p24|50|Producer level
+Cluck Castle I|p25|10|Producer level
+Cluck Castle II|p25|50|Producer level
+Hen Palace I|p26|10|Producer level
+Hen Palace II|p26|50|Producer level
+Royal Roost I|p27|10|Producer level
+Royal Roost II|p27|50|Producer level
+Phoenix Coop I|p28|10|Producer level
+Phoenix Coop II|p28|50|Producer level
+Eternal Nest I|p29|10|Producer level
+Eternal Nest II|p29|50|Producer level
+Picnic ensemble|set:picnic|4|Picnic pieces
+Sprout ensemble|set:sprout|4|Sprout pieces
+Baker ensemble|set:baker|4|Baker pieces
+Berry ensemble|set:berry|4|Berry pieces
+Jolly ensemble|set:jolly|4|Jolly pieces
+Alpine ensemble|set:alpine|4|Alpine pieces
+Bard ensemble|set:bard|4|Bard pieces
+Acorn ensemble|set:acorn|4|Acorn pieces
+Mariner ensemble|set:mariner|4|Mariner pieces
+Viking ensemble|set:viking|4|Viking pieces
+Cloudy ensemble|set:cloudy|4|Cloudy pieces
+Pixie ensemble|set:pixie|4|Pixie pieces
+Comet ensemble|set:comet|4|Comet pieces
+Prism ensemble|set:prism|4|Prism pieces
+Imperial ensemble|set:imperial|4|Imperial pieces
+Barley finery|realm:0|20|T0 garments
+Millford finery|realm:1|7|T1 garments
+Rosewood finery|realm:2|7|T2 garments
+Moonwatch finery|realm:3|7|T3 garments
+Frostspire finery|realm:4|7|T4 garments
+Sunfire finery|realm:5|8|T5 garments
+Emerald finery|realm:6|8|T6 garments
+Copper finery|realm:7|8|T7 garments
+Amethyst finery|realm:8|4|T8 garments
+Dragon finery|realm:9|8|T9 garments
+Starlit finery|realm:10|4|T10 garments
+Cloud finery|realm:11|8|T11 garments
+Gilded finery|realm:12|4|T12 garments
+Thornwild finery|realm:13|8|T13 garments
+Aurora finery|realm:14|4|T14 garments
+Ember finery|realm:15|4|T15 garments
+Astral finery|realm:16|8|T16 garments
+Dawn finery|realm:17|4|T17 garments
+Honeycomb finery|realm:18|4|T18 garments
+Rooster finery|realm:19|4|T19 garments
+Silverwing finery|realm:20|8|T20 garments
+Jade finery|realm:21|4|T21 garments
+Eclipse finery|realm:22|4|T22 garments
+Golden finery|realm:23|8|T23 garments
+Hat trick|slot:hat|3|Hats
+Brim and feather|slot:hat|6|Hats
+Bonnet brigade|slot:hat|12|Hats
+Crown keeper|slot:hat|20|Hats
+Plume parade|slot:hat|30|Hats
+Master milliner|slot:hat|44|Hats
+Sunday best|slot:body|3|Outfits
+Chest of linen|slot:body|6|Outfits
+Velvet lining|slot:body|12|Outfits
+Coop couture|slot:body|20|Outfits
+Regal robes|slot:body|30|Outfits
+Master clothier|slot:body|39|Outfits
+Bow collector|slot:neck|3|Neckwear
+Strings of pearls|slot:neck|6|Neckwear
+Silk merchant|slot:neck|12|Neckwear
+Ribbon court|slot:neck|20|Neckwear
+Jeweled collar|slot:neck|30|Neckwear
+Master jeweler|slot:neck|39|Neckwear
+Sharp eyes|slot:eyes|3|Eyewear
+Second sight|slot:eyes|6|Eyewear
+Looking glass|slot:eyes|12|Eyewear
+Masked ball|slot:eyes|20|Eyewear
+Crystal vision|slot:eyes|30|Eyewear
+Master optician|slot:eyes|38|Eyewear
+Chick Clicker III|p0|100|Producer level
+Chicken Farm III|p1|100|Producer level
+Egg Sorter III|p2|100|Producer level
+Hatchery Lab III|p3|100|Producer level
+Egg Factory III|p4|100|Producer level
+Rocket Coop III|p5|100|Producer level
+Planet Roost III|p6|100|Producer level
+Hen Galaxy III|p7|100|Producer level
+Egg Universe III|p8|100|Producer level
+Henhouse III|p9|100|Producer level
+Feed Mill III|p10|100|Producer level
+Egg Bakery III|p11|100|Producer level
+Beak Forge III|p12|100|Producer level
+Hen Abbey III|p13|100|Producer level
+Rooster Guild III|p14|100|Producer level
+Coop Tower III|p15|100|Producer level
+Egg Mint III|p16|100|Producer level
+Cloud Coop III|p17|100|Producer level
+Shell Forge III|p18|100|Producer level
+Drake Nest III|p19|100|Producer level
+Chick Spire III|p20|100|Producer level
+Hen Temple III|p21|100|Producer level
+Egg Vault III|p22|100|Producer level
+Roost Tree III|p23|100|Producer level
+Feather Fort III|p24|100|Producer level
+Cluck Castle III|p25|100|Producer level
+Hen Palace III|p26|100|Producer level
+Royal Roost III|p27|100|Producer level
+Phoenix Coop III|p28|100|Producer level
+Eternal Nest III|p29|100|Producer level
+Bronze trio|level:5|3|Types at Lv. 5+
+Bronze squad|level:5|6|Types at Lv. 5+
+Bronze dozen|level:5|12|Types at Lv. 5+
+Bronze company|level:5|20|Types at Lv. 5+
+Bronze legion|level:5|30|Types at Lv. 5+
+Silver trio|level:10|3|Types at Lv. 10+
+Silver squad|level:10|6|Types at Lv. 10+
+Silver dozen|level:10|12|Types at Lv. 10+
+Silver company|level:10|20|Types at Lv. 10+
+Silver legion|level:10|30|Types at Lv. 10+
+Gold trio|level:25|3|Types at Lv. 25+
+Gold squad|level:25|6|Types at Lv. 25+
+Gold dozen|level:25|12|Types at Lv. 25+
+Gold company|level:25|20|Types at Lv. 25+
+Gold legion|level:25|30|Types at Lv. 25+
+Diamond trio|level:50|3|Types at Lv. 50+
+Diamond squad|level:50|6|Types at Lv. 50+
+Diamond dozen|level:50|12|Types at Lv. 50+
+Diamond company|level:50|20|Types at Lv. 50+
+Diamond legion|level:50|30|Types at Lv. 50+
+First helpers|pair:0,9|20|Chick Clicker + Henhouse
+Grain harvest|pair:1,10|20|Chicken Farm + Feed Mill
+Fresh pastries|pair:2,11|20|Egg Sorter + Egg Bakery
+Lab to factory|pair:3,4|20|Hatchery Lab + Egg Factory
+Twin anvils|pair:12,18|20|Beak Forge + Shell Forge
+Sacred feathers|pair:13,21|20|Hen Abbey + Hen Temple
+Night watch|pair:14,15|20|Rooster Guild + Coop Tower
+Lift off|pair:5,17|20|Rocket Coop + Cloud Coop
+Cosmic hens|pair:6,7|20|Planet Roost + Hen Galaxy
+Star map|pair:8,20|20|Egg Universe + Chick Spire
+Crown treasury|pair:16,22|20|Egg Mint + Egg Vault
+Fire and feather|pair:19,28|20|Drake Nest + Phoenix Coop
+Roots of time|pair:23,29|20|Roost Tree + Eternal Nest
+Castle guard|pair:24,25|20|Feather Fort + Cluck Castle
+Royal court|pair:26,27|20|Hen Palace + Royal Roost
+Little pecker|taps|25|Lifetime taps
+Feather flurry|taps|150|Lifetime taps
+Nimble claws|taps|750|Lifetime taps
+Rooster rhythm|taps|1500|Lifetime taps
+Beak of steel|taps|7500|Lifetime taps
+Rapid rooster|taps|15000|Lifetime taps
+Second joust|wins|2|Trials won
+Lucky lance|wins|7|Trials won
+Dozen duels|wins|12|Trials won
+Tourney hero|wins|25|Trials won
+Feathered knight|wins|40|Trials won
+Warm up|best|5|Best tap streak
+Steady wing|best|15|Best tap streak
+Quickstep|best|30|Best tap streak
+High tempo|best|50|Best tap streak
+Unbroken beat|best|90|Best tap streak
+Coop crew|count|5|Producer levels
+Rising flock|count|25|Producer levels
+Local trade|count|75|Producer levels
+Town charter|count|250|Producer levels
+Bustling market|count|750|Producer levels
+Realm builder|count|2000|Producer levels
+First guardian|boss|1|Boss victories
+Castle patrol|boss|4|Boss victories
+Monster hunter|boss|10|Boss victories
+Dragon slayer|boss|25|Boss victories
+Realm defender|boss|50|Boss victories
+Legend of the coop|boss|100|Boss victories
+Fresh start|resets|1|Prestiges
+Reborn knight|resets|3|Prestiges
+Everlasting nest|resets|10|Prestiges
+First plumage|feathers|5|Golden feathers
+Gilded wings|feathers|25|Golden feathers
+Immortal flock|feathers|100|Golden feathers
+Egg detective|hunts|1|Hunts won
+Melon mania|hunts|2|Hunts won
+Busy bee|hunts|3|Hunts won
+Kiwi keeper|hunts|5|Hunts won
+Disco fever|hunts|7|Hunts won
+Galaxy quest|hunts|10|Hunts won
+Hot potato|hunts|15|Hunts won
+Rainbow royalty|hunts|20|Hunts won

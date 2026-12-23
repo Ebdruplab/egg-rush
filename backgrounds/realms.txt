@@ -1,0 +1,24 @@
+Barley Hollow|70c2e5|ffeda1|719368|96be47|cf6037|ffe1a0
+Millford Keep|48a0cb|ffda90|588890|68ae68|3f688e|ffe3ba
+Rosewood Citadel|aa7baf|ffb973|906692|cd7847|972d4c|ffdab0
+Moonwatch Castle|262956|9276b1|443e78|3f6b7b|394993|adc4ec
+Frostspire Palace|508ab9|ffe2e2|91a7d2|dceeff|476a99|e5ecff
+Sunfire Kingdom|9a3e64|ffb342|9f4761|bc6c43|592853|ffcc6c
+Emerald Vale|3fa5ac|ffeb95|328880|6abd55|297455|fff3bb
+Copper Harbor|df705b|ffd892|775176|449ab5|ac433c|f8c892
+Amethyst Reach|4e397d|f5a1dd|814db5|9573c9|65308b|ecbafc
+Dragon Crag|401e42|f75b31|852d41|a44432|3f2044|dd935e
+Starlit Abbey|121738|6069bc|42478c|284d77|422973|bed5f8
+Cloud Court|4baee1|fff7e2|a6bfe4|f4f4ff|557de3|ffe9be
+Gilded Dunes|da7746|ffe77e|bb7642|f4c767|239395|ffe7a4
+Thornwild|153740|82ce87|216646|34884b|9b3655|fcdd92
+Aurora Fjord|172448|54edad|477592|b5e3fb|23496c|eafaff
+Ember Sanctum|731636|ffb51e|a53228|632433|363251|ffc852
+Astral Gardens|311e66|ed89fd|7247ad|6472ae|355ba1|ffcfff
+Dawn Empire|f69058|fff59a|b17d72|a8bc49|c83e3d|fff4bf
+Honeycomb Hills|f69736|ffeab1|bf694c|92b447|a84037|fff4a8
+Rooster Bay|3e8bba|fbc8a9|4f7993|339599|992d44|f8ecd5
+Silverwing Heights|7387d7|fbeddb|746696|afcee6|604888|fdffff
+Jade Hatchery|166d6a|fdf281|358678|8abd59|b2343e|fff3bb
+Eclipse Roost|28123f|d95b7b|672e7e|3c3261|962855|ffc36a
+Golden Egg Citadel|4d2993|ffbc74|99487d|cb6c53|71318b|ffdf81

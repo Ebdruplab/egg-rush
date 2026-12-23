@@ -1,0 +1,14 @@
+[package]
+name = "egg-rush"
+version = "1.0.0"
+edition = "2021"
+authors = ["placeholder <placeholder@mail.com>"]
+description = "Medieval chicken clicker with 24 realms and 320 achievements"
+
+[dependencies]
+macroquad = "=0.4.14"
+fontdue = "0.9"
+image = { version = "0.24", default-features = false, features = ["png"] }
+
+[features]
+sound = ["macroquad/audio"]
