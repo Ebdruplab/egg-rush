@@ -2,7 +2,7 @@
 name = "egg-rush"
 version = "1.0.0"
 edition = "2021"
-authors = ["placeholder <placeholder@mail.com>"]
+authors = [" <kris9854@gmail.com>"]
 description = "Medieval chicken clicker with 24 realms and 320 achievements"
 
 [dependencies]

@@ -1,5 +1,10 @@
 use crate::game::*;
 use image::{Rgba, RgbaImage};
+pub mod fair;
+pub mod farm;
+pub mod personality;
+pub mod trail;
+use personality::Face;
 pub fn box_at(img: &mut RgbaImage, x: i32, y: i32, w: i32, h: i32, c: u32) {
     let [_, r, g, b] = c.to_be_bytes();
     // Clip once per rectangle. Every row of an RGBA image is tightly packed,
@@ -31,15 +36,28 @@ fn oval(im: &mut RgbaImage, x: i32, y: i32, w: i32, h: i32, c: u32) {
 }
 const INK: u32 = 0x342136;
 pub fn hen(g: &Game, items: &[Item], clock: f64) -> RgbaImage {
-    let mut im = RgbaImage::new(48, 44);
+    dressed_hen(g.coop.look, worn_layers(g, items), clock)
+}
+pub fn worn_layers<'a>(g: &Game, items: &'a [Item]) -> [Option<&'a Item>; 4] {
     // Resolve equipped IDs once. Missing custom files must not hide the comb.
-    let layers = g.worn.each_ref().map(|id| {
+    g.worn.each_ref().map(|id| {
         if id.is_empty() {
             None
         } else {
             items.iter().find(|it| &it.id == id)
         }
-    });
+    })
+}
+pub fn dressed_hen(look: usize, layers: [Option<&Item>; 4], clock: f64) -> RgbaImage {
+    expressive_hen(look, layers, clock, Face::Normal)
+}
+pub fn expressive_hen(
+    look: usize,
+    layers: [Option<&Item>; 4],
+    clock: f64,
+    face: Face,
+) -> RgbaImage {
+    let mut im = RgbaImage::new(48, 44);
     for (x, y, w, h, c) in [
         (39, 22, 6, 6, 0xfff0cc),
         (40, 28, 6, 4, 0xecc295),
@@ -61,10 +79,33 @@ pub fn hen(g: &Game, items: &[Item], clock: f64) -> RgbaImage {
     oval(&mut im, 30, 29, 7, 5, 0xb77250);
     oval(&mut im, 30, 28, 7, 5, 0xffdfa1);
     oval(&mut im, 30, 27, 6, 4, 0xfff8de);
-    crate::coop::dye(&mut im, g.coop.look, clock);
+    crate::coop::dye(&mut im, look, clock);
     for x in [9, 20] {
-        box_at(&mut im, x, 17, 3, 5, INK);
-        box_at(&mut im, x, 17, 1, 1, 0xffffff);
+        match face {
+            Face::Happy => {
+                box_at(&mut im, x, 18, 3, 1, INK);
+                for dx in [-1, 3] {
+                    box_at(&mut im, x + dx, 19, 1, 2, INK);
+                }
+            }
+            Face::Sleepy => box_at(&mut im, x - 1, 20, 5, 1, INK),
+            Face::Normal | Face::Grumpy => {
+                box_at(&mut im, x, 17, 3, 5, INK);
+                box_at(&mut im, x, 17, 1, 1, 0xffffff);
+                if face == Face::Grumpy {
+                    for j in 0..3 {
+                        box_at(
+                            &mut im,
+                            if x == 9 { 7 + j * 2 } else { 23 - j * 2 },
+                            14 + j,
+                            2,
+                            2,
+                            INK,
+                        );
+                    }
+                }
+            }
+        }
         box_at(&mut im, if x == 9 { 7 } else { 21 }, 23, 4, 2, 0xff9a78)
     }
     oval(&mut im, 15, 26, 2, 2, 0xe03834);
@@ -79,7 +120,7 @@ pub fn hen(g: &Game, items: &[Item], clock: f64) -> RgbaImage {
     }
     im
 }
-pub fn scene(tier: u32) -> (String, RgbaImage) {
+pub fn scene(tier: u32) -> (String, RgbaImage, farm::Palette) {
     let data = std::fs::read_to_string("backgrounds/realms.txt").unwrap();
     let lines: Vec<_> = data.lines().collect();
     let k = tier as usize % lines.len();
@@ -159,7 +200,8 @@ pub fn scene(tier: u32) -> (String, RgbaImage) {
             b!(x, y - 1, 1, 2, 0xffed91)
         }
     }
-    for i in 0..(2 + (k % 6) as i32) {
+    // The nearest two plots are built by buying the henhouse and feed mill.
+    for i in 2..(2 + (k % 6) as i32) {
         let x = if i % 2 == 0 { 11 + i * 7 } else { 184 - i * 6 };
         let y = 88 - i * 2;
         b!(x, y, 26, 21, INK);
@@ -464,7 +506,22 @@ pub fn scene(tier: u32) -> (String, RgbaImage) {
             *pixel = Rgba([r, g, b, 255])
         }
     }
-    (name.into(), im)
+    let tint = |c| {
+        if tier >= lines.len() as u32 {
+            mix(c, (tier * 7363129) & 0xffffff, 18)
+        } else {
+            c
+        }
+    };
+    (
+        name.into(),
+        im,
+        farm::Palette {
+            wall: tint(wall),
+            roof: tint(roof),
+            shadow: tint(mix(grass, dark, 53)),
+        },
+    )
 }
 
 // Compact shop sprites, with silhouettes tied to the stable producer row.
@@ -684,10 +741,15 @@ pub fn boss(id: usize, flash: bool) -> RgbaImage {
 }
 
 pub fn hatchling(id: usize, step: u8) -> RgbaImage {
+    expressive_chick(id, step, Face::Normal)
+}
+pub fn expressive_chick(id: usize, step: u8, face: Face) -> RgbaImage {
     let mut im = RgbaImage::new(25, 25);
     let color = crate::coop::CHICKS[id].1;
-    for x in [9, 16] {
-        box_at(&mut im, x, 20, 3, 4, 0xf7871b)
+    if face != Face::Sleepy {
+        for x in [9, 16] {
+            box_at(&mut im, x, 20, 3, 4, 0xf7871b)
+        }
     }
     oval(&mut im, 12, 15, 10, 7, INK);
     oval(&mut im, 12, 15, 9, 6, color);
@@ -695,7 +757,20 @@ pub fn hatchling(id: usize, step: u8) -> RgbaImage {
     oval(&mut im, 14, 10, 7, 6, color);
     oval(&mut im, 7, 16, 4, 3, mix(color, INK, 20));
     for x in [11, 18] {
-        box_at(&mut im, x, 9, 2, 3, INK)
+        match face {
+            Face::Happy => {
+                box_at(&mut im, x, 9, 2, 1, INK);
+                box_at(&mut im, x - 1, 10, 1, 1, INK);
+                box_at(&mut im, x + 2, 10, 1, 1, INK);
+            }
+            Face::Sleepy => box_at(&mut im, x - 1, 11, 4, 1, INK),
+            Face::Normal | Face::Grumpy => {
+                box_at(&mut im, x, 9, 2, 3, INK);
+                if face == Face::Grumpy {
+                    box_at(&mut im, x + if x == 11 { -1 } else { 1 }, 8, 2, 1, INK);
+                }
+            }
+        }
     }
     box_at(&mut im, 13, 12, 4, 2, 0xff8725);
     match id {

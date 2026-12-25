@@ -90,6 +90,7 @@ impl Game {
                 * if self.has(Skill::Spoils) { 2. } else { 1. };
             self.earn(self.loot);
             self.boss_wins = self.boss_wins.saturating_add(1);
+            self.mail.record(crate::mail::Task::Boss, 1);
         }
     }
     pub fn payout(&self) -> u64 {
