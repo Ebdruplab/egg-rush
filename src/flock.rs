@@ -68,26 +68,14 @@ impl Game {
             .iter()
             .map(|&s| COST[..s as usize].iter().sum::<u64>())
             .sum();
-        earned
-            .saturating_add(self.adventures.treats)
-            .saturating_add(self.mail.sent())
-            .saturating_add(self.basket.treats)
-            .saturating_sub(spent)
+        earned.saturating_sub(spent)
     }
     pub fn busy(&self) -> bool {
         self.battle > 0. || self.rush > 0. || self.timer > 0. || self.coop.remaining > 0.
     }
-    pub fn toggle_buddy(&mut self, id: usize) -> bool {
-        if self.busy() || id >= self.coop.flock() || self.adventures.away(id) {
-            return false;
-        }
-        self.coop.buddy = if self.coop.buddy == id + 1 { 0 } else { id + 1 };
-        true
-    }
     pub fn train(&mut self, id: usize) -> bool {
         if self.busy()
             || id >= self.coop.flock()
-            || self.adventures.away(id)
             || self.coop.cost(id).is_none_or(|cost| self.treats() < cost)
         {
             return false;

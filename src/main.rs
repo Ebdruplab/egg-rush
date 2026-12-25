@@ -1,15 +1,12 @@
 //! Egg Rush — Knights of the Coop
-//! Source author: kris9854@gmail.com
+//! Source author: placeholder@mail.com
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod abilities;
-mod adventures;
 mod art;
 mod coop;
-mod egg_catch;
 mod flock;
 mod game;
 mod honors;
-mod mail;
 mod preview;
 mod progression;
 mod skills;
@@ -118,7 +115,6 @@ async fn run() {
         ui.notify(format!("Welcome back! +{} eggs", fmt(away)));
     }
     let mut elapsed = 0.;
-    let mut next_egg_goal = honors::next_egg_goal(&ui.honors, g.total);
     let mut pending_purchase = false;
     let mut prior = get_time();
     let mut last_draw = f64::NEG_INFINITY;
@@ -137,54 +133,38 @@ async fn run() {
         let hunts = g.coop.wins;
         let flock = g.coop.flock();
         let before = (g.boss_wins, g.boss_losses, g.resets);
-        let ready = g.adventures.ready();
         g.tick(&p, dt);
-        if g.adventures.ready() > ready && !g.busy() {
-            ui.notify("Treasure is ready! Open Adventures to collect.".into());
-        }
-        let (mx, my) = mouse_position();
-        ui.pointer = (((mx - left) / scale) as i32, ((my - top) / scale) as i32);
-        let escape = is_key_pressed(KeyCode::Escape);
-        let quit = is_quit_requested() || (escape && !ui.escape());
-        let direction = i32::from(is_key_down(KeyCode::Right) || is_key_down(KeyCode::D))
-            - i32::from(is_key_down(KeyCode::Left) || is_key_down(KeyCode::A));
-        #[cfg(feature = "sound")]
-        let caught = ui.catch_count();
-        pending_purchase |= ui.advance_catch(&mut g, &p, dt, direction);
-        #[cfg(feature = "sound")]
-        if !g.mute && ui.catch_count() > caught {
-            macroquad::audio::play_sound_once(&sound);
-        }
         let click = is_mouse_button_pressed(MouseButton::Left);
-        let key = is_key_pressed(KeyCode::Space) && g.coop.remaining <= 0. && !ui.wardrobe_open();
+        let key = is_key_pressed(KeyCode::Space) && g.coop.remaining <= 0.;
         if click || key {
-            let (x, y) = if key { ui.space_target() } else { ui.pointer };
-            let purchases = |g: &Game| (
+            let (x, y) = mouse_position();
+            let (x, y) = if key {
+                (340, 350)
+            } else {
+                (((x - left) / scale) as i32, ((y - top) / scale) as i32)
+            };
+            let previous = (
+                g.eggs,
                 g.mute,
                 g.skills,
                 g.coop.look,
                 g.coop.buddy,
                 g.coop.training,
-                g.adventures,
-                g.mail.replies,
-                g.basket.style,
             );
-            let eggs = g.eggs;
-            let previous = purchases(&g);
             ui.input(&mut g, &p, &items, x, y);
-            pending_purchase |= g.eggs < eggs || purchases(&g) != previous;
+            pending_purchase |= g.eggs < previous.0
+                || g.mute != previous.1
+                || g.skills != previous.2
+                || g.coop.look != previous.3
+                || g.coop.buddy != previous.4
+                || g.coop.training != previous.5;
             #[cfg(feature = "sound")]
             if !g.mute {
                 macroquad::audio::play_sound_once(&sound)
             }
         }
-        if click || key || g.total >= next_egg_goal {
-            if let Some(message) = g.collect(&ui.honors) {
-                ui.notify(message)
-            }
-            if g.total >= next_egg_goal {
-                next_egg_goal = honors::next_egg_goal(&ui.honors, g.total);
-            }
+        if let Some(message) = g.collect(&ui.honors) {
+            ui.notify(message)
         }
         if g.coop.wins != hunts {
             pending_purchase = true;
@@ -211,6 +191,7 @@ async fn run() {
         if trial && g.timer <= 0. && g.rush <= 0. {
             ui.notify("Time ran out. Try again for free!".into())
         }
+        let quit = is_quit_requested() || is_key_pressed(KeyCode::Escape);
         if elapsed > 2. || quit || pending_purchase {
             pending_purchase = false;
             if let Err(e) = save(&g) {
@@ -222,7 +203,7 @@ async fn run() {
             break;
         }
         // Keep polling inputs every frame, but avoid redundant uploads on fast displays.
-        if click || key || escape || time - last_draw >= 1. / 120. {
+        if click || key || time - last_draw >= 1. / 120. {
             let frame_dt = if last_draw.is_finite() {
                 time - last_draw
             } else {

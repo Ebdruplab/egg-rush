@@ -44,46 +44,9 @@ jobs:
 
       - name: Test and compile native release with audio
         shell: bash
-        env:
-          EGG_RUSH_VERSION: ${{ github.ref_name }}
         run: |
           rustup default stable
-          if [[ $RUNNER_OS == Windows ]]; then
-            bash build.sh --test --msi
-          else
-            bash build.sh --test
-          fi
-
-      - name: Verify Windows installer payload
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          $msi = (Get-Item -LiteralPath 'dist/EggRush-windows-x64.msi').FullName
-          $image = Join-Path $env:RUNNER_TEMP 'Egg Rush image'
-          $argsList = '/a "{0}" /qn /norestart TARGETDIR="{1}"' -f $msi, $image
-          $result = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
-          if ($result.ExitCode -ne 0) { throw "MSI extraction failed with code $($result.ExitCode)" }
-          $game = @(Get-ChildItem -LiteralPath $image -Filter 'egg-rush.exe' -File -Recurse)
-          if ($game.Count -ne 1) { throw 'Expected one game executable in the MSI.' }
-          $source = (Get-Item -LiteralPath "dist/$env:TARGET").FullName
-          foreach ($file in Get-ChildItem -LiteralPath $source -File -Recurse) {
-            $path = Join-Path $game[0].DirectoryName $file.FullName.Substring($source.Length + 1)
-            if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $path).Hash) {
-              throw "Installer file differs from the release build at $path"
-            }
-          }
-
-      - name: Upload Windows installer
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v7
-        with:
-          name: game-windows-installer
-          path: dist/EggRush-windows-x64.msi
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+          bash build.sh --test
 
       - name: Check runtime files and package game
         shell: bash
@@ -116,7 +79,7 @@ jobs:
           retention-days: 7
 
   release:
-    name: Publish game packages
+    name: Publish both game builds
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -138,7 +101,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          files=(EggRush-linux-x64.tar.gz EggRush-windows-x64.zip EggRush-windows-x64.msi)
+          files=(EggRush-linux-x64.tar.gz EggRush-windows-x64.zip)
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
           flags=(--verify-tag --generate-notes --title "Egg Rush $TAG")

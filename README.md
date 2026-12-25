@@ -1,52 +1,14 @@
 # Egg Rush • Knights of the Coop
 
-**Source author** — kris9854@gmail.com
+**Source author** — placeholder@mail.com
 
-A desktop clicker game written in Rust with Macroquad. Tap the hen, build a working farm, send chicks on adventures and collect medieval outfits across 24 realms.
+A desktop clicker game written in Rust with Macroquad. Tap the hen, hire producers, tackle timed challenges and collect medieval outfits across 24 realms.
 
-![A growing farm in Barley Hollow with roaming chicks, a bakery and a windmill](docs/living-farm.png)
+![The Honors tab showing upcoming goals](docs/honors.png)
 
 ## Quick start
 
-**Windows x64** — Open `EggRush-windows-x64.msi` and start **Egg Rush** from the Start menu. The installer is unsigned and installs for the current user in `%LOCALAPPDATA%\Egg Rush`. It leaves player saves and extra outfits in place during upgrades and removal.
-
-**Moving from the portable game** — Close the game and keep a backup of your old folder. After installation, before you first play, press **Win + R**, open `%LOCALAPPDATA%\Egg Rush` and copy your old `save.txt` there. Back up any existing save in that folder first. Copy your custom outfits into `clothes`.
-
-**Portable game** — Extract the entire ZIP or Linux archive to a writable folder. Open `egg-rush.exe` on Windows or run `./egg-rush` on Linux. Keep the game files together.
-
-**From source** — Open the repository in Bash. With Rust and the [platform prerequisites](#build-and-play) installed, run `bash build.sh --test --run`.
-
-## Watch your farm grow
-
-Hover over a producer in **Farm** to see what it adds to the scene. The first Chick Clicker brings a hopping chick. A Henhouse fills the left plot, a Feed Mill turns its sails on the right, and the Rocket Coop launches a chicken pilot. Cluck Castle sends a chicken knight to patrol the yard.
-
-All 30 built-in producers add scenery or activity. The first four shop entries gain extra details at level 10. Buildings take their colors from your realm. Existing saves show everything you already own. Prestige clears the farm scenery along with your producer levels.
-
-## Chicken personalities
-
-Nugget can sleep through just about anything. Pickle keeps trying to catch a butterfly. Sir Peep challenges the knight in the mirror, and Yolkzilla practices breathing fire.
-
-![All twelve chicks showing their favorite tricks](docs/personalities.png)
-
-Win your first **Egg hunt** to hatch Nugget. Your companion performs occasionally on the farm. Tap the chick to see its trick again and earn eggs as usual. In **Flock**, select a hatched chick and choose **Watch** to preview its trick without changing your active companion. A traveling chick needs to come home first.
-
-Six quick taps make the hen shake and glare. Win a hunt, trial or boss fight, or collect adventure treasure, and the flock celebrates with confetti. These reactions leave your earnings, training and abilities unchanged.
-
-## Flock Adventures
-
-Win an **Egg hunt** to hatch Nugget. Open **Adventures** on the farm or in **Flock**. If your only chick is beside the hen, choose **Rest** first. Use the arrows to pick a resting chick, then choose **Send** on a route. You can have three trips running at once, with a different chick on each route.
-
-![Nugget has found a chest, Bubbles is exploring Crystal Caverns and Sir Peep can set off for Dragon Peak](docs/adventures.png)
-
-| Route | Time | Treats | Base eggs |
-| --- | ---: | ---: | --- |
-| Clover Trail | 1 min | 1 | 15 seconds of production, at least 50 |
-| Crystal Caverns | 5 min | 3 | 90 seconds of production, at least 300 |
-| Dragon Peak | 15 min | 7 | 5 minutes of production, at least 1,000 |
-
-Trips continue through battles, hunts, prestige and time offline. The farm button shows the next return time and changes to a chest when treasure is ready. Choose **Collect** to take the eggs and treats and return the chick to your flock. To end a trip early, click **Recall** and confirm. The chick comes home empty-handed.
-
-The egg preview follows your farm's normal production at collection, excluding Golden Rush. Each level above 1 adds 5% to that chick's egg reward and each evolution adds 15%, up to 75%. The permanent 5% production bonus from each hatch stays active while the chick is away. Collect or recall the chick before training it or bringing it along.
+Extract the archive and open the `egg-rush` directory in Bash. With Rust and the [platform prerequisites](#build-and-play) installed, run `bash build.sh --test --run`. To create a GitHub repository, use the contents of this folder as the repository root. Include the hidden `.github` directory for automated releases.
 
 ## Feather salon and egg hunts
 
@@ -154,17 +116,8 @@ If your archive tool dropped the executable permission, use `bash build.sh --tes
 | `./build.sh --test` | Run native tests, then build |
 | `./build.sh --run` | Compile and launch |
 | `./build.sh --windows` | Build Windows x64 from a configured cross-compilation host |
-| `./build.sh --test --msi` | Run native tests and create the Windows x64 installer from Windows or WSL |
-
-### Windows installer
-
-Run `bash build.sh --msi` from Git Bash on Windows x64 or from WSL with the cross-build tools below. The first build uses Windows PowerShell or PowerShell 7 to download and verify the pinned WiX 5.0.2 SDK and UI extension. The script keeps the playable folder and writes `dist/EggRush-windows-x64.msi`.
-
-Local installers use the version in `Cargo.toml`. To build for a specific tag, run `EGG_RUSH_VERSION=v1.2.3 bash build.sh --msi`. Windows Installer uses the three numeric fields, so a prerelease and its final version share the same installer version. Rebuilding the same version is supported.
 
 For a Windows cross-build from Debian or Ubuntu, install `gcc-mingw-w64-x86-64`, run `rustup target add x86_64-pc-windows-gnu`, then use `./build.sh --windows`. The executable is `dist/x86_64-pc-windows-gnu/egg-rush.exe`.
-
-The Windows x64 game and installer were tested from WSL with Rust 1.88.0. To reproduce that build, run `rustup toolchain install 1.88.0 --profile minimal --target x86_64-pc-windows-gnu` and then `RUSTUP_TOOLCHAIN=1.88.0 bash build.sh --msi`.
 
 ## Publishing a GitHub Release
 
@@ -182,7 +135,7 @@ The tag is the release version. If you also want Cargo package metadata to match
 
 - Tags like `v1.0.0` publish a regular release. A suffix such as `v1.1.0-beta.1` marks the release as a prerelease. Branch pushes do not publish.
 - The **Release Egg Rush** workflow runs tests and compiles with sound on Windows x64 and Linux x64. Both builds must succeed before the publishing job starts.
-- The Windows job extracts the MSI and checks the game files against the release build. The release includes `EggRush-windows-x64.msi`, `EggRush-windows-x64.zip`, `EggRush-linux-x64.tar.gz` and `SHA256SUMS.txt`. On Linux, keep the executable permission and use X11 or XWayland with OpenGL and ALSA.
+- The release includes `EggRush-windows-x64.zip`, `EggRush-linux-x64.tar.gz` and `SHA256SUMS.txt`. Extract the whole archive to a writable folder and run `egg-rush.exe` or `./egg-rush`. On Linux, keep the executable permission and use X11 or XWayland with OpenGL and ALSA.
 - Follow the run in Actions. If a build fails, fix the problem and tag the corrected commit with a new version. The workflow does not overwrite existing releases.
 
 ## Development checks
@@ -204,16 +157,6 @@ Start Knight's trial, then tap 20 times in 12 seconds. Losing costs nothing. Win
 Bank one billion eggs and click Upgrade realm twice. The next realm costs ten times more and doubles both kinds of production again. Producers, garments and unspent eggs carry over. The 24 lands repeat with changing colors after T23. Honors tracks 320 achievements. Combine the Farm, Style, Taps, Trials and Lands categories with any progress filter. Closest shows unfinished goals ordered by percentage completed. Earned shows completed goals.
 
 The game writes save.txt here. Copy it while the game is closed to back up progress. Offline production is limited to eight hours, or sixteen hours with Night Shift. This is a new game with a separate save from the browser edition.
-
-## Wardrobe and matching sets
-
-Open **Wardrobe** below **Flock** to see everything you own. The full collection of 160 built-in pieces fits on one screen. You can also filter by slot. A green check marks what you're wearing. Click an owned item to wear or remove it for free, even after prestige. **Back** or **Esc** returns to the previous screen.
-
-![The Wardrobe shows three owned Picnic pieces, the missing tunic and the complete outfit beside the current hen](docs/wardrobe.png)
-
-Hover over a piece to highlight its matches and preview the outfit beside your hen. The list shows what you own, what you're wearing and the price or unlock tier of missing pieces. In the **Clothes** shop, hover to try a piece with your current outfit before buying it.
-
-Wearing clothes is purely cosmetic. Collecting pieces can earn **Honors** even if you never wear them. Each earned honor permanently adds one percentage point to the production bonus. The details panel shows your progress toward relevant set and realm honors. Some matching looks have no dedicated set honor.
 
 ## Make your own clothes
 
@@ -241,11 +184,6 @@ Each row in backgrounds/realms.txt defines a tier starting at zero. Fields are n
 - src/honors.rs reads achievement goals from honors.txt.
 - src/flock.rs defines training costs, evolution stages and ability strengths.
 - src/coop.rs defines feather patterns, chicks and egg hunts.
-- src/adventures.rs handles expeditions, rewards and saved trip progress.
-- src/ui/adventures.rs draws the route selection and handles sending, recalling and collecting.
-- src/art/farm.rs draws producer activity and src/art/trail.rs draws the route landscapes and chests.
-- src/art/personality.rs draws the twelve tricks. src/ui/reactions.rs handles previews, expressions and celebrations.
-- installer/ contains the WiX package, installer artwork generator and PowerShell build script.
 - src/skills.rs defines permanent upgrades and feather costs.
 - src/abilities.rs defines boss mechanics and timing cues.
 - src/progression.rs implements combat, achievement rewards and prestige.
