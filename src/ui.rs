@@ -1,11 +1,19 @@
 use crate::coop::{CHICKS, LOOKS};
 use crate::honors::CATEGORIES;
-use crate::progression::BOSSES;
-use crate::skills::{COST, NODES};
+use crate::progression::{prestige_goal, BOSSES};
+use crate::skills::{Skill, COST, NODES};
 use crate::{art::*, game::*};
 use fontdue::{Font, Metrics};
 use image::RgbaImage;
-use std::collections::HashMap;
+use std::{cell::OnceCell, collections::HashMap};
+mod adventures;
+mod egg_catch;
+mod mail;
+mod reactions;
+mod wardrobe;
+const ADVENTURES: usize = 8;
+const MAIL: usize = 9;
+
 fn rate(v: f64) -> String {
     if v < 1000. {
         format!("{v:.2}")
@@ -22,11 +30,18 @@ const TEXT: u32 = 0xfff0ce;
 const WOOD: u32 = 0x39263a;
 const GREEN: u32 = 0x66edb9;
 const FADE: u32 = 0xc9b4ae;
+const SLOTS: [&str; 4] = ["Outfit", "Neck", "Eyes", "Hat"];
+const CLOTHES_FILTERS: [&str; 5] = ["All", "Outfits", "Neck", "Eyes", "Hats"];
 pub struct Ui {
     pub honors: Vec<crate::honors::Honor>,
     pub honor_filter: usize,
     category: usize,
     pub img: RgbaImage,
+    pub pointer: (i32, i32),
+    wardrobe: Option<wardrobe::Wardrobe>,
+    removed_preview: Option<usize>,
+    quit_until: f64,
+    catch: Option<crate::egg_catch::Round>,
     fonts: [Font; 2],
     pub tab: usize,
     page: usize,
@@ -34,12 +49,17 @@ pub struct Ui {
     mode: usize,
     realm: String,
     backdrop: RgbaImage,
+    scenery: farm::Scenery,
+    producers: OnceCell<Vec<usize>>,
+    clothes: [Vec<usize>; 5],
     glyphs: HashMap<(i32, char), (Metrics, Vec<u8>)>,
     pub tier: u32,
     pub notice: String,
     pub message: f64,
     pub last: f64,
     pet: usize,
+    recall: Option<(usize, f64)>,
+    reactions: reactions::Reactions,
     choice: Option<usize>,
     confirm: f64,
 }
@@ -51,9 +71,19 @@ fn farm_order(p: &[Producer]) -> Vec<usize> {
 }
 impl Ui {
     pub fn new(t: u32, items: &[Item]) -> Self {
-        let (realm, backdrop) = Self::backdrop(t);
+        let (realm, backdrop, scenery) = Self::backdrop(t);
+        let mut clothes: [Vec<usize>; 5] = Default::default();
+        for (i, item) in items.iter().enumerate() {
+            clothes[0].push(i);
+            clothes[item.slot + 1].push(i);
+        }
         Self {
             img: RgbaImage::new(1100, 700),
+            pointer: (-1, -1),
+            wardrobe: None,
+            removed_preview: None,
+            quit_until: 0.,
+            catch: None,
             honors: crate::honors::catalog(items),
             category: 0,
             honor_filter: 0,
@@ -68,68 +98,118 @@ impl Ui {
             mode: 0,
             realm,
             backdrop,
+            scenery,
+            producers: OnceCell::new(),
+            clothes,
             glyphs: HashMap::new(),
             tier: t,
             notice: String::new(),
             message: 0.,
             last: 0.,
             pet: 0,
+            recall: None,
+            reactions: Default::default(),
             choice: None,
             confirm: 0.,
         }
     }
     // Build the unchanging part of each realm once per tier.
-    fn backdrop(tier: u32) -> (String, RgbaImage) {
-        let (realm, land) = scene(tier);
+    fn backdrop(tier: u32) -> (String, RgbaImage, farm::Scenery) {
+        let (realm, land, palette) = scene(tier);
         let mut img = RgbaImage::new(1100, 700);
         box_at(&mut img, 0, 0, 1100, 700, BG);
         box_at(&mut img, 18, 73, 660, 546, 0xbe874b);
         box_at(&mut img, 15, 76, 666, 540, 0xbe874b);
         box_at(&mut img, 17, 75, 662, 542, WOOD);
-        image::imageops::replace(
-            &mut img,
-            &image::imageops::resize(&land, 660, 540, image::imageops::FilterType::Nearest),
-            18,
-            76,
-        );
-        (realm, img)
+        (realm, img, farm::Scenery::new(land, palette))
     }
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
         box_at(&mut self.img, x, y, w, h, c)
     }
     fn panel(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32, border: u32) {
-        self.rect(x + 3, y, w - 6, h, border);
-        self.rect(x, y + 3, w, h - 6, border);
+        // Paint just the four beveled edges, then fill the interior once.
+        self.rect(x + 3, y, w - 6, 2, border);
+        self.rect(x + 3, y + h - 2, w - 6, 2, border);
+        self.rect(x, y + 3, 2, h - 6, border);
+        self.rect(x + w - 2, y + 3, 2, h - 6, border);
         self.rect(x + 2, y + 2, w - 4, h - 4, c)
     }
     fn text(&mut self, x: i32, y: i32, size: i32, c: u32, s: &str) {
         let f = &self.fonts[(size >= 23) as usize];
         let mut left = x;
+        let [_, r, g, b] = c.to_be_bytes();
+        let stride = self.img.width() as usize;
+        let height = self.img.height() as i32;
+        let (pixels, _) = self.img.as_mut().as_chunks_mut::<4>();
         for ch in s.chars() {
             let (m, a) = self
                 .glyphs
                 .entry((size, ch))
                 .or_insert_with(|| f.rasterize(ch, size as f32));
-            for j in 0..m.height {
-                for i in 0..m.width {
-                    let alpha = a[j * m.width + i] as u32;
-                    if alpha == 0 {
-                        continue;
-                    }
-                    if let Some(pixel) = self.img.get_pixel_mut_checked(
-                        (left + m.xmin + i as i32) as u32,
-                        (y - m.ymin - m.height as i32 + j as i32) as u32,
-                    ) {
-                        for k in 0..3 {
-                            let d = (c >> (16 - k * 8)) & 255;
-                            pixel[k] = ((d * alpha + pixel[k] as u32 * (255 - alpha)) / 255) as u8
+            let x0 = left + m.xmin;
+            let y0 = y - m.ymin - m.height as i32;
+            left += m.advance_width.round() as i32;
+            let start = x0.max(0);
+            let end = (x0 + m.width as i32).min(stride as i32);
+            if start >= end {
+                continue;
+            }
+            let width = (end - start) as usize;
+            for row in y0.max(0)..(y0 + m.height as i32).min(height) {
+                let src = (row - y0) as usize * m.width + (start - x0) as usize;
+                let dst = row as usize * stride + start as usize;
+                for (&alpha, pixel) in a[src..src + width]
+                    .iter()
+                    .zip(&mut pixels[dst..dst + width])
+                {
+                    match alpha {
+                        0 => (),
+                        255 => *pixel = [r, g, b, 255],
+                        _ => {
+                            let alpha = u32::from(alpha);
+                            for (channel, color) in pixel.iter_mut().zip([r, g, b]) {
+                                *channel = ((u32::from(color) * alpha
+                                    + u32::from(*channel) * (255 - alpha))
+                                    / 255) as u8;
+                            }
                         }
                     }
                 }
             }
-            left += m.advance_width.round() as i32;
         }
     }
+    // Fit custom names without spilling into the adjacent price or tile.
+    fn label(
+        &mut self,
+        (x, y, width): (i32, i32, i32),
+        size: i32,
+        color: u32,
+        text: &str,
+        center: bool,
+    ) {
+        let font = &self.fonts[(size >= 23) as usize];
+        let advance = |c| font.metrics(c, size as f32).advance_width.round() as i32;
+        let mut len: i32 = text.chars().map(advance).sum();
+        if len > width {
+            let mut s = text.to_owned();
+            len += 3 * advance('.');
+            while len > width {
+                let Some(c) = s.pop() else { break };
+                len -= advance(c);
+            }
+            s.push_str("...");
+            self.text(x, y, size, color, &s);
+            return;
+        }
+        self.text(
+            if center { x + (width - len) / 2 } else { x },
+            y,
+            size,
+            color,
+            text,
+        )
+    }
+
     fn sprite(&mut self, im: &RgbaImage, x: i32, y: i32, scale: i32) {
         // A row of flat pixel art usually contains only a few color runs.
         // Scale each run in one fill, preserving hard edges and transparency.
@@ -160,34 +240,41 @@ impl Ui {
         self.notice = s;
         self.message = 2.4
     }
-    fn visible(&self, items: &[Item]) -> Vec<usize> {
-        items
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| self.filter == 0 || self.filter == v.slot + 1)
-            .map(|(i, _)| i)
-            .collect()
-    }
-    fn honor_ids(&self, g: &Game) -> Vec<usize> {
-        let mut ids: Vec<_> = (0..self.honors.len())
-            .filter(|&i| self.category == 0 || self.honors[i].category() == self.category)
-            .filter(|&i| match self.honor_filter {
-                1 => !self.honors[i].earned(g),
-                2 => self.honors[i].earned(g),
-                _ => true,
-            })
-            .collect();
-        if self.honor_filter == 1 {
-            ids.sort_by_cached_key(|&i| std::cmp::Reverse(self.honors[i].progress(g).to_bits()))
-        }
-        ids
-    }
-    fn len(&self, g: &Game, p: &[Producer], items: &[Item]) -> usize {
+    // Both catalogs are immutable for the lifetime of a game session.
+    fn listings(&self, p: &[Producer]) -> &[usize] {
         match self.tab {
-            0 => p.len(),
-            1 => self.visible(items).len(),
-            _ => self.honor_ids(g).len(),
+            0 => self.producers.get_or_init(|| farm_order(p)),
+            1 => &self.clothes[self.filter],
+            _ => &[],
         }
+    }
+    fn shop_row(x: i32, y: i32) -> Option<usize> {
+        if !(700..1084).contains(&x) || !(122..625).contains(&y) {
+            return None;
+        }
+        let offset = (y - 122) as usize;
+        (offset % 85 < 78).then_some(offset / 85)
+    }
+    fn honor_ids(&self, g: &Game) -> (Vec<usize>, usize) {
+        let mut earned = 0;
+        let mut ids = Vec::with_capacity(self.honors.len());
+        for (i, h) in self.honors.iter().enumerate() {
+            let done = h.earned(g);
+            earned += usize::from(done);
+            if (self.category == 0 || h.category() == self.category)
+                && !(self.honor_filter == 1 && done || self.honor_filter == 2 && !done)
+            {
+                ids.push(i);
+            }
+        }
+        if self.honor_filter == 1 {
+            // These are all unearned, so no further medal lookups are needed.
+            ids.sort_by_cached_key(|&i| {
+                let h = &self.honors[i];
+                std::cmp::Reverse((h.value(g) / h.goal).to_bits())
+            })
+        }
+        (ids, earned)
     }
     fn skill_tree(&mut self, g: &Game) {
         self.text(702, 101, 25, TEXT, "Skill tree");
@@ -303,7 +390,11 @@ impl Ui {
             611,
             14,
             FADE,
-            "Learn from top to bottom. Purchases are permanent.",
+            if self.choice == Some(Skill::Night as usize) {
+                "Earn up to 16 hours of farm income while away."
+            } else {
+                "Learn from top to bottom. Purchases are permanent."
+            },
         );
         self.panel(
             700,
@@ -388,12 +479,13 @@ impl Ui {
         let c = &g.coop;
         self.text(702, 104, 25, GOLD, "The flock");
         self.text(
-            894,
+            842,
             101,
             17,
             GREEN,
             &format!("{} treats", fmt(g.treats() as f64)),
         );
+        self.adventure_link(g);
         self.text(
             702,
             130,
@@ -410,6 +502,7 @@ impl Ui {
             let y = 143 + (i / 3) as i32 * 62;
             let active = c.buddy == i + 1;
             let locked = c.wins < wins;
+            let away = g.adventures.away(i);
             self.panel(
                 x,
                 y,
@@ -430,9 +523,17 @@ impl Ui {
                 x + 51,
                 y + 43,
                 13,
-                if active { GREEN } else { GOLD },
+                if away {
+                    0x9bdcff
+                } else if active {
+                    GREEN
+                } else {
+                    GOLD
+                },
                 &if locked {
                     format!("{wins} wins")
+                } else if away {
+                    "On trip".into()
                 } else {
                     format!(
                         "Lv {}{}",
@@ -470,7 +571,10 @@ impl Ui {
                 format!("Next   {}", description(i, step + 1))
             },
         );
-        if locked || g.busy() {
+        if g.adventures.away(i) {
+            self.panel(700, 545, 384, 48, 0x253448, 0x9bdcff);
+            self.text(718, 575, 17, TEXT, "On an adventure    /    View trip  >");
+        } else if locked || g.busy() {
             self.text(
                 707,
                 573,
@@ -526,26 +630,13 @@ impl Ui {
                 },
             );
         }
+        self.trick_card(g, i);
         self.text(
             702,
-            620,
-            14,
-            TEXT,
-            "Only your traveling chick uses its ability.",
-        );
-        self.text(
-            702,
-            646,
+            681,
             14,
             FADE,
             "Treats    50 taps +1    Trial +1    Hunt +2    Boss +3",
-        );
-        self.text(
-            702,
-            671,
-            14,
-            FADE,
-            "Evolve at levels 5 and 10 for stronger abilities.",
         );
     }
     fn stats(&mut self, g: &Game, p: &[Producer], items: &[Item]) {
@@ -572,6 +663,10 @@ impl Ui {
                 ),
             ),
             ("Highest tier", format!("T{}", g.highest.max(g.tier))),
+            (
+                "Offline earnings limit",
+                format!("{} hours", g.offline_cap() / 3600),
+            ),
             ("Producers owned", g.n.iter().sum::<u32>().to_string()),
             ("Wardrobe", format!("{} / {}", g.owned.len(), items.len())),
             ("Trials won", g.wins.to_string()),
@@ -592,13 +687,13 @@ impl Ui {
             ("Total multiplier", format!("{:.2}x", g.boost())),
         ];
         for (i, (name, v)) in labels.iter().enumerate() {
-            let y = 148 + i as i32 * 31;
+            let y = 148 + i as i32 * 29;
             self.text(718, y, 16, FADE, name);
             self.text(
                 920,
                 y,
                 if v.len() > 15 { 13 } else { 16 },
-                if i > 9 { GREEN } else { TEXT },
+                if i > 10 { GREEN } else { TEXT },
                 v,
             )
         }
@@ -609,14 +704,21 @@ impl Ui {
             675,
             15,
             GOLD,
-            &if g.payout() == 0 {
-                format!("{} / 1B eggs earned this run", fmt(g.run_eggs))
-            } else {
-                format!("Review reset   /   +{} golden feathers", g.payout())
+            &match g.payout() {
+                0 => format!(
+                    "{} / {} eggs earned this run",
+                    fmt(g.run_eggs),
+                    fmt(prestige_goal(g.resets))
+                ),
+                1 => "Review reset   /   +1 golden feather".into(),
+                n => format!("Review reset   /   +{n} golden feathers"),
             },
         );
     }
     fn prestige_panel(&mut self, g: &Game) {
+        let payout = g.payout();
+        let goal = fmt(prestige_goal(g.resets));
+        let next = fmt(prestige_goal(g.resets.saturating_add(1)));
         self.panel(700, 78, 384, 607, 0x282239, GOLD);
         self.text(718, 122, 30, GOLD, "Golden feathers");
         self.text(
@@ -624,16 +726,27 @@ impl Ui {
             160,
             17,
             TEXT,
-            &format!("Earned this run: {} eggs", fmt(g.run_eggs)),
+            &format!("This run    {} / {goal} eggs", fmt(g.run_eggs)),
         );
-        self.text(718, 192, 17, TEXT, "Earn 1B eggs for your first feather.");
-        self.text(718, 217, 16, FADE, "Each 10x milestone adds one more.");
+        self.text(
+            718,
+            192,
+            17,
+            TEXT,
+            &format!("Next run    {next} eggs to prestige"),
+        );
+        self.text(718, 217, 16, FADE, "1 feather at goal, then +1 per 10x.");
         self.text(
             718,
             261,
             21,
             GREEN,
-            &format!("+{} feathers   /   +{}%", g.payout(), g.payout() * 25),
+            &format!(
+                "+{} {}   /   +{}%",
+                payout,
+                if payout == 1 { "feather" } else { "feathers" },
+                payout * 25
+            ),
         );
         self.text(
             718,
@@ -643,7 +756,7 @@ impl Ui {
             &format!(
                 "Feather bonus: +{}% to +{}%",
                 g.feathers * 25,
-                (g.feathers + g.payout()) * 25
+                (g.feathers + payout) * 25
             ),
         );
         self.text(718, 337, 18, 0xffac8a, "You reset");
@@ -658,11 +771,7 @@ impl Ui {
         {
             self.text(718, 436 + j as i32 * 24, 15, TEXT, s)
         }
-        let ready = g.coop.remaining <= 0.
-            && g.payout() > 0
-            && g.timer <= 0.
-            && g.battle <= 0.
-            && g.rush <= 0.;
+        let ready = payout > 0 && !g.busy();
         self.panel(
             720,
             504,
@@ -676,21 +785,73 @@ impl Ui {
             539,
             17,
             TEXT,
-            if ready {
-                "Confirm prestige and reset farm"
-            } else if g.payout() == 0 {
-                "Earn 1B eggs to unlock"
+            &if ready {
+                "Confirm prestige and reset farm".into()
+            } else if payout == 0 {
+                format!("Earn {goal} eggs to unlock")
             } else {
-                "Finish the battle, trial or rush first"
+                "Finish the current event first".into()
             },
         );
         self.panel(720, 584, 345, 48, WOOD, FADE);
         self.text(840, 614, 17, TEXT, "Go back");
     }
+    // Esc backs out of a separate activity before it can request a quit.
+    pub fn escape(&mut self, clock: f64) -> bool {
+        if self.catch.take().is_some() || self.close_wardrobe() {
+            return false;
+        }
+        if self.tab == MAIL {
+            self.tab = 0;
+            self.page = 0;
+            return false;
+        }
+        if clock < self.quit_until {
+            return true;
+        }
+        self.quit_until = clock + 4.;
+        false
+    }
+
     pub fn input(&mut self, g: &mut Game, p: &[Producer], items: &[Item], x: i32, y: i32) {
+        self.quit_until = 0.;
         let hit = |a, b, w, h| x >= a && x < a + w && y >= b && y < b + h;
+        if self.catch.is_some() {
+            self.catch_input(g, x, y);
+            return;
+        }
+        if self.wardrobe_open() {
+            self.wardrobe_input(g, items, x, y);
+            return;
+        }
         if g.coop.remaining > 0. {
+            let before = g.coop.wins;
             g.catch(p, x, y);
+            if g.coop.wins > before {
+                self.reactions.celebrate();
+            }
+            return;
+        }
+        if g.battle <= 0. && hit(27, 545, 64, 61) {
+            self.tab = if self.tab == MAIL { 0 } else { MAIL };
+            self.page = 0;
+            return;
+        }
+        if !g.busy() && hit(605, 545, 64, 61) {
+            self.catch = Some(crate::egg_catch::Round::new((g.play_secs * 1000.) as u32));
+            return;
+        }
+        if (g.battle <= 0. && hit(546, 155, 118, 43))
+            || (self.tab == 7
+                && (hit(962, 77, 122, 34)
+                    || (g.adventures.away(self.pet) && hit(700, 545, 384, 48))))
+        {
+            self.open_adventures(g);
+            return;
+        }
+        if g.battle <= 0. && g.timer <= 0. && hit(32, 238, 117, 41) {
+            self.scenery.paint(&mut self.backdrop, g, 0., true);
+            self.wardrobe = Some(wardrobe::Wardrobe::new(&self.backdrop));
             return;
         }
         if g.battle <= 0. && hit(32, 191, 117, 41) {
@@ -719,7 +880,12 @@ impl Ui {
             return;
         }
         if hit(18, 76, 660, 540) {
+            let wins = (g.boss_wins, g.wins);
+            self.reactions.tap(g, x, y);
             self.last = g.click(p);
+            if wins != (g.boss_wins, g.wins) {
+                self.reactions.celebrate();
+            }
             return;
         }
         if hit(168, 626, 173, 60) {
@@ -763,6 +929,14 @@ impl Ui {
             self.choice = None;
             return;
         }
+        if self.tab == ADVENTURES {
+            self.adventure_input(g, p, x, y);
+            return;
+        }
+        if self.tab == MAIL {
+            self.mail_input(g, x, y);
+            return;
+        }
         if self.tab == 6 {
             for (i, look) in LOOKS.iter().enumerate() {
                 if hit(
@@ -788,15 +962,19 @@ impl Ui {
             for i in 0..12 {
                 if hit(700 + i % 3 * 130, 143 + i / 3 * 62, 124, 57) {
                     self.pet = i as usize;
+                    self.reactions.stop_preview();
                 }
             }
-            if self.pet < g.coop.flock() && !g.busy() {
+            if self.pet < g.coop.flock() && !g.busy() && !g.adventures.away(self.pet) {
                 if hit(700, 545, 124, 48) {
-                    g.coop.buddy = if g.coop.buddy == self.pet + 1 {
-                        0
-                    } else {
-                        self.pet + 1
-                    };
+                    g.toggle_buddy(self.pet);
+                    self.reactions.stop_preview();
+                    if g.coop.buddy > 0 {
+                        self.reactions.watch(self.pet);
+                    }
+                }
+                if hit(984, 613, 90, 38) {
+                    self.reactions.watch(self.pet);
                 }
                 if hit(830, 545, 254, 48) && g.coop.cost(self.pet).is_some() {
                     if g.train(self.pet) {
@@ -882,31 +1060,51 @@ impl Ui {
         if hit(700, 634, 100, 46) {
             self.page = self.page.saturating_sub(1)
         }
-        if hit(983, 634, 101, 46) && (self.page + 1) * 6 < self.len(g, p, items) {
-            self.page += 1
+        if hit(983, 634, 101, 46) {
+            let len = if self.tab == 2 {
+                self.honor_ids(g).0.len()
+            } else {
+                self.listings(p).len()
+            };
+            if (self.page + 1) * 6 < len {
+                self.page += 1
+            }
         }
-        for j in 0..6 {
-            if hit(700, 122 + 85 * j, 384, 78) {
-                let i = self.page * 6 + j as usize;
-                if self.tab == 0 && i < p.len() {
-                    g.buy(p, farm_order(p)[i], self.mode)
-                }
-                if self.tab == 1 {
-                    if let Some(&id) = self.visible(items).get(i) {
-                        g.wear(&items[id])
-                    }
+        if let Some(j) = Self::shop_row(x, y) {
+            let i = self.page * 6 + j;
+            if let Some(&id) = self.listings(p).get(i) {
+                if self.tab == 0 {
+                    g.buy(p, id, self.mode)
+                } else {
+                    self.shop_clothing(g, id, &items[id])
                 }
             }
         }
     }
     pub fn draw(&mut self, g: &Game, p: &[Producer], items: &[Item], dt: f64, clock: f64) {
         self.message -= dt;
+        self.reactions
+            .tick(dt, g, self.tab == 7 && !self.wardrobe_open());
         self.confirm -= dt;
+        self.recall = self
+            .recall
+            .and_then(|(route, left)| (left > dt).then_some((route, left - dt)));
         if g.tier != self.tier {
-            (self.realm, self.backdrop) = Self::backdrop(g.tier);
+            (self.realm, self.backdrop, self.scenery) = Self::backdrop(g.tier);
             self.tier = g.tier
         }
+        if self.wardrobe_open() {
+            self.draw_wardrobe(g, items, clock);
+            return;
+        }
+        self.scenery
+            .paint(&mut self.backdrop, g, clock, self.catch.is_some());
         self.img.as_mut().copy_from_slice(self.backdrop.as_raw());
+        if let Some(round) = self.catch.take() {
+            self.catch_screen(g, &round, clock);
+            self.catch = Some(round);
+            return;
+        }
         self.text(20, 52, 40, GOLD, "Egg Rush");
         self.text(
             215,
@@ -942,6 +1140,17 @@ impl Ui {
         } else {
             (clock * 3.).sin().round() as i32 * 2
         };
+        let hover = if g.battle <= 0. && g.coop.remaining <= 0. {
+            Self::shop_row(self.pointer.0, self.pointer.1)
+                .and_then(|row| self.listings(p).get(self.page * 6 + row).copied())
+        } else {
+            None
+        };
+        let try_on = hover.filter(|_| self.tab == 1);
+        if try_on != self.removed_preview {
+            self.removed_preview = None;
+        }
+        let farm_hint = hover.filter(|_| self.tab == 0).and_then(farm::description);
         if g.battle > 0. {
             if g.boss_id() == 1 && g.hit_factor() == 0. {
                 self.panel(240, 341, 216, 68, 0x2d1f42, 0xc79af2);
@@ -961,17 +1170,27 @@ impl Ui {
             self.text(511, 211, 16, TEXT, &format!("{:.1}s", g.battle));
             self.rect(126, 221, 441, 13, WOOD);
             self.rect(126, 221, (441. * g.hp / g.max_hp) as i32, 13, 0xef5259);
-        } else {
-            self.sprite(&hen(g, items, clock), 180, 228 - bounce, 7);
-            if g.coop.buddy > 0 {
-                let hop = (clock * 4.).sin().max(0.) * 12.;
-                self.sprite(
-                    &hatchling(g.coop.buddy - 1, g.coop.training[g.coop.buddy - 1]),
-                    484 + (clock * 1.6).sin().mul_add(20., 0.) as i32,
-                    411 - hop as i32,
-                    5,
-                );
+        } else if let Some(i) = try_on {
+            let mut layers = worn_layers(g, items);
+            let preview = self.removed_preview != Some(i) && g.worn[items[i].slot] != items[i].id;
+            if preview {
+                layers[items[i].slot] = Some(&items[i]);
             }
+            self.sprite(&dressed_hen(g.coop.look, layers, clock), 43, 322, 5);
+            self.panel(89, 286, 160, 34, 0x241e35, GOLD);
+            self.label(
+                (89, 309, 160),
+                16,
+                GOLD,
+                if preview {
+                    "Try-on preview"
+                } else {
+                    "Wearing now"
+                },
+                true,
+            );
+        } else {
+            self.draw_flock(g, items, bounce, clock);
         }
         self.panel(161, 92, 374, 88, 0x231e35, 0xdbab64);
         self.text(
@@ -997,6 +1216,10 @@ impl Ui {
             self.text(559, 129, 18, GOLD, "Prestige");
         }
         if g.battle <= 0. {
+            if g.coop.remaining <= 0. {
+                self.adventure_button(g, clock);
+                self.activity_buttons(g);
+            }
             self.panel(
                 32,
                 94,
@@ -1011,6 +1234,10 @@ impl Ui {
             self.text(69, 122, 17, TEXT, "Colors");
             self.panel(32, 191, 117, 41, 0x204846, GREEN);
             self.text(61, 218, 17, TEXT, "Flock");
+            if g.timer <= 0. && g.coop.remaining <= 0. {
+                self.panel(32, 238, 117, 41, 0x50335a, 0xe7adef);
+                self.text(44, 265, 17, TEXT, "Wardrobe");
+            }
             self.panel(32, 144, 117, 41, 0x37436b, 0xffcf55);
             self.text(
                 46,
@@ -1048,7 +1275,7 @@ impl Ui {
             self.panel(79, 532, 538, 73, 0x211c33, color);
             self.text(100, 560, 19, color, &g.cue());
         } else {
-            self.panel(79, 551, 538, 48, 0x211c33, 0xbd8652);
+            self.panel(99, 551, 498, 48, 0x211c33, 0xbd8652);
         }
         if g.coop.remaining > 0. {
             let (x, y) = g.coop.target();
@@ -1060,7 +1287,9 @@ impl Ui {
             }
             self.sprite(&golden_egg(), x - 33, y - 37, 3);
         }
-        let hint = if g.coop.remaining > 0. {
+        let hint = if clock < self.quit_until {
+            "Quit Egg Rush? Press Esc again to save and exit.".into()
+        } else if g.coop.remaining > 0. {
             format!(
                 "Catch the golden egg!     {} / 5     {:.1}s left",
                 g.coop.caught, g.coop.remaining
@@ -1082,15 +1311,23 @@ impl Ui {
             format!("Golden rush!   3x production   {:.0}s", g.rush.ceil())
         } else if self.message > 0. {
             self.notice.clone()
+        } else if let Some(description) = farm_hint {
+            description.into()
         } else if g.streak > 0 {
             format!(
                 "{}x tap power   /   Keep tapping to build your streak!",
                 g.streak_multiplier()
             )
+        } else if self.tab == 1 {
+            "Hover to try on clothes. Open Wardrobe to see yours.".into()
         } else {
             "Tap the hen or press Space to lay eggs".into()
         };
-        self.text(100, if g.battle > 0. { 589 } else { 582 }, 18, TEXT, &hint);
+        if g.battle > 0. {
+            self.text(100, 589, 18, TEXT, &hint);
+        } else {
+            self.label((109, 582, 478), 18, TEXT, &hint, true);
+        }
         self.panel(18, 628, 143, 57, 0x823345, 0xed9d55);
         self.text(29, 653, 17, TEXT, "Knight's trial");
         self.text(
@@ -1185,6 +1422,14 @@ impl Ui {
             self.panel(x, 18, 90, 44, if active { GOLD } else { WOOD }, 0xb28555);
             self.text(x + 13, 47, 17, if active { BG } else { TEXT }, name)
         }
+        if self.tab == ADVENTURES {
+            self.adventure_panel(g, p, clock);
+            return;
+        }
+        if self.tab == MAIL {
+            self.mail_panel(g);
+            return;
+        }
         if self.tab == 7 {
             self.flock(g);
             return;
@@ -1205,13 +1450,23 @@ impl Ui {
             self.prestige_panel(g);
             return;
         }
-        let ids = match self.tab {
-            0 => farm_order(p),
-            1 => self.visible(items),
-            _ => self.honor_ids(g),
+        let (honors, earned) = if self.tab == 2 {
+            self.honor_ids(g)
+        } else {
+            (Vec::new(), 0)
+        };
+        let ids = if self.tab == 2 {
+            &honors
+        } else {
+            self.listings(p)
         };
         let len = ids.len();
-        self.page = self.page.min(len.saturating_sub(1) / 6);
+        let page = self.page.min(len.saturating_sub(1) / 6);
+        let shown = &ids[page * 6..len.min((page + 1) * 6)];
+        let mut rows = [0; 6];
+        let rows = &mut rows[..shown.len()];
+        rows.copy_from_slice(shown);
+        self.page = page;
         match self.tab {
             0 => {
                 self.text(702, 98, 17, TEXT, "2x every 10 owned");
@@ -1229,10 +1484,7 @@ impl Ui {
                 }
             }
             1 => {
-                for (j, title) in ["All", "Outfits", "Neck", "Eyes", "Hats"]
-                    .iter()
-                    .enumerate()
-                {
+                for (j, title) in CLOTHES_FILTERS.iter().enumerate() {
                     let x = 700 + j as i32 * 77;
                     self.panel(
                         x,
@@ -1252,7 +1504,6 @@ impl Ui {
                 }
             }
             _ => {
-                let earned = self.honors.iter().filter(|v| v.earned(g)).count();
                 self.text(
                     702,
                     99,
@@ -1294,7 +1545,7 @@ impl Ui {
                 }
             }
         }
-        for (j, &i) in ids.iter().skip(self.page * 6).take(6).enumerate() {
+        for (j, &i) in rows.iter().enumerate() {
             let y = if self.tab == 2 {
                 149 + j as i32 * 81
             } else {
@@ -1315,11 +1566,7 @@ impl Ui {
                     let own = g.owned.contains(&v.id);
                     (
                         v.name.clone(),
-                        format!(
-                            "{}   /   T{}",
-                            ["Outfit", "Neck", "Eyes", "Hat"][v.slot],
-                            v.tier
-                        ),
+                        format!("{}   /   T{}", SLOTS[v.slot], v.tier),
                         if g.tier < v.tier && !own {
                             format!("T{} locked", v.tier)
                         } else if g.worn[v.slot] == v.id {
@@ -1327,7 +1574,7 @@ impl Ui {
                         } else if own {
                             "Wear".into()
                         } else {
-                            fmt(v.cost)
+                            format!("Buy {}", fmt(v.cost))
                         },
                         own || (g.tier >= v.tier && g.eggs >= v.cost),
                     )
@@ -1352,31 +1599,26 @@ impl Ui {
                     )
                 }
             };
+            let hovering = hover == Some(i);
             self.panel(
                 700,
                 y,
                 384,
                 78,
                 if active { 0x253d40 } else { 0x30273b },
-                if active { 0x61b18c } else { 0x594457 },
+                if hovering {
+                    GOLD
+                } else if active {
+                    0x61b18c
+                } else {
+                    0x594457
+                },
             );
             self.panel(711, y + 12, 54, 54, 0x1e1b30, 0x815b49);
             if self.tab == 1 {
-                let item = &items[i];
-                // Center the visible design, excluding transparent padding.
-                // Full-canvas custom garments still fit the 50px preview.
-                let (a, b, w, h) = item.bounds;
-                let scale = (50 / w.max(h)).min(2);
-                let left = 738 - w * scale / 2;
-                let top = y + 39 - h * scale / 2;
-                for &(px, py, c) in &item.pixels {
-                    self.rect(
-                        left + (px - a) * scale,
-                        top + (py - b) * scale,
-                        scale,
-                        scale,
-                        c,
-                    )
+                self.garment(&items[i], 738, y + 39, 50, 50);
+                if hovering {
+                    self.shop_details(g, items, i);
                 }
             } else if self.tab == 0 {
                 self.sprite(&building(i), 714, y + 14, 2);
@@ -1434,6 +1676,30 @@ impl Ui {
 mod tests {
     use super::*;
     #[test]
+    fn escape_requires_a_second_press_after_leaving_activities() {
+        let p = producers();
+        let items = clothes();
+        let mut ui = Ui::new(0, &items);
+        let mut g = Game {
+            n: vec![0; p.len()],
+            ..Default::default()
+        };
+        assert!(!ui.escape(0.));
+        ui.draw(&g, &p, &items, 0., 0.);
+        ui.img.save("target/quit.png").unwrap();
+        assert!(!ui.escape(4.1)); // The first prompt expired.
+        ui.input(&mut g, &p, &items, 835, 39);
+        assert!(!ui.escape(4.2)); // The tab click cancelled the prompt.
+        ui.input(&mut g, &p, &items, 70, 258);
+        assert!(ui.wardrobe_open());
+        assert!(!ui.escape(4.3));
+        assert!(!ui.wardrobe_open());
+        assert_eq!(ui.tab, 1);
+        assert!(!ui.escape(4.4));
+        assert!(ui.escape(4.5));
+    }
+
+    #[test]
     fn categories_partition_catalog_and_combine_with_status() {
         let p = producers();
         let items = clothes();
@@ -1448,7 +1714,7 @@ mod tests {
         for category in 1..CATEGORIES.len() {
             ui.input(&mut g, &p, &items, 710 + 65 * category as i32, 125);
             assert_eq!(ui.category, category);
-            let ids = ui.honor_ids(&g);
+            let (ids, _) = ui.honor_ids(&g);
             assert!(!ids.is_empty());
             all.extend(ids)
         }
@@ -1457,7 +1723,7 @@ mod tests {
         ui.input(&mut g, &p, &items, 905, 125);
         for filter in [1, 2] {
             ui.input(&mut g, &p, &items, 825 + filter * 90, 90);
-            let ids = ui.honor_ids(&g);
+            let (ids, _) = ui.honor_ids(&g);
             assert!(!ids.is_empty());
             assert!(ids
                 .iter()

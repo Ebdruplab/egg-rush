@@ -66,10 +66,12 @@ impl Game {
                     self.phase_hits = 0;
                 }
             }
-            11 if old > 10. && self.battle <= 10. && self.battle > 0. => {
-                if self.hp > self.max_hp * 0.5 {
-                    self.hp = (self.hp + self.max_hp * 0.15).min(self.max_hp)
-                }
+            11 if old > 10.
+                && self.battle <= 10.
+                && self.battle > 0.
+                && self.hp > self.max_hp * 0.5 =>
+            {
+                self.hp = (self.hp + self.max_hp * 0.15).min(self.max_hp)
             }
             _ => {}
         }

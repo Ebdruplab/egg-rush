@@ -2,6 +2,13 @@ use crate::game::{Game, Item};
 
 pub const CATEGORIES: [&str; 6] = ["All", "Farm", "Style", "Taps", "Trials", "Lands"];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Collection {
+    Set,
+    Realm,
+    Slot,
+}
+
 enum Stat {
     Hunts,
     Boss,
@@ -18,12 +25,13 @@ enum Stat {
     Producer(usize),
     Pair(usize, usize),
     Level(u32),
-    Collection(Vec<String>),
+    Collection(Collection, Vec<String>),
 }
 impl Stat {
     fn parse(code: &str, items: &[Item]) -> Self {
-        let collection = |check: &dyn Fn(&Item) -> bool| {
+        let collection = |kind, check: &dyn Fn(&Item) -> bool| {
             Self::Collection(
+                kind,
                 items
                     .iter()
                     .filter(|v| check(v))
@@ -50,17 +58,17 @@ impl Stat {
                     let (a, b) = ids.split_once(',').expect("Expected two producers");
                     Self::Pair(a.parse().unwrap(), b.parse().unwrap())
                 }
-                Some(("set", prefix)) => collection(&|v| v.id.starts_with(prefix)),
+                Some(("set", prefix)) => collection(Collection::Set, &|v| v.id.starts_with(prefix)),
                 Some(("realm", n)) => {
                     let tier: u32 = n.parse().expect("Invalid tier");
-                    collection(&|v| v.tier == tier)
+                    collection(Collection::Realm, &|v| v.tier == tier)
                 }
                 Some(("slot", slot)) => {
                     let i = ["body", "neck", "eyes", "hat"]
                         .iter()
                         .position(|v| *v == slot)
                         .expect("Invalid slot");
-                    collection(&|v| v.slot == i)
+                    collection(Collection::Slot, &|v| v.slot == i)
                 }
                 _ => Self::Producer(
                     code.strip_prefix('p')
@@ -78,10 +86,26 @@ pub struct Honor {
     pub goal: f64,
     stat: Stat,
 }
+// Between player actions, only lifetime egg production can unlock an honor.
+// Check the next threshold in constant time, including after a long frame.
+pub fn next_egg_goal(honors: &[Honor], total: f64) -> f64 {
+    honors
+        .iter()
+        .filter(|h| matches!(h.stat, Stat::Eggs) && h.goal > total)
+        .map(|h| h.goal)
+        .fold(f64::INFINITY, f64::min)
+}
+
 impl Honor {
+    pub fn collection(&self, kind: Collection) -> Option<&[String]> {
+        match &self.stat {
+            Stat::Collection(k, ids) if *k == kind => Some(ids),
+            _ => None,
+        }
+    }
     pub fn category(&self) -> usize {
         match self.stat {
-            Stat::Collection(_) | Stat::Clothes => 2,
+            Stat::Collection(..) | Stat::Clothes => 2,
             Stat::Best | Stat::Taps => 3,
             Stat::Wins | Stat::Boss | Stat::Hunts => 4,
             Stat::Tier | Stat::Resets | Stat::Feathers => 5,
@@ -106,7 +130,9 @@ impl Honor {
             Stat::Producer(i) => level(*i) as f64,
             Stat::Pair(a, b) => level(*a).min(level(*b)) as f64,
             Stat::Level(n) => g.n.iter().filter(|&v| v >= n).count() as f64,
-            Stat::Collection(ids) => ids.iter().filter(|id| g.owned.contains(*id)).count() as f64,
+            Stat::Collection(_, ids) => {
+                ids.iter().filter(|id| g.owned.contains(*id)).count() as f64
+            }
         }
     }
     pub fn earned(&self, g: &Game) -> bool {
@@ -145,6 +171,23 @@ pub fn catalog(items: &[Item]) -> Vec<Honor> {
 mod tests {
     use super::*;
     use crate::game::{clothes, producers};
+
+    #[test]
+    fn passive_production_can_cross_multiple_goals_at_once() {
+        let list = catalog(&clothes());
+        let mut g = Game {
+            n: vec![0; producers().len()],
+            ..Default::default()
+        };
+        let first = next_egg_goal(&list, g.total);
+        let second = next_egg_goal(&list, first);
+        assert!(first < second && second.is_finite());
+        g.earn(second);
+        assert!(g.collect(&list).is_some());
+        assert!(next_egg_goal(&list, g.total) > second);
+        assert!(g.collect(&list).is_none());
+        assert!(next_egg_goal(&list, f64::MAX).is_infinite());
+    }
     #[test]
     fn new_conditions_survive_reload() {
         let items = clothes();

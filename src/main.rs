@@ -2,11 +2,14 @@
 //! Source author: placeholder@mail.com
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod abilities;
+mod adventures;
 mod art;
 mod coop;
+mod egg_catch;
 mod flock;
 mod game;
 mod honors;
+mod mail;
 mod preview;
 mod progression;
 mod skills;
@@ -108,13 +111,23 @@ async fn run() {
         .unwrap();
     prevent_quit();
     g.collect(&ui.honors);
-    let away = g.offline * g.eps(&p);
-    g.earn(away);
+    let (paid, away) = g.collect_offline(&p);
     g.collect(&ui.honors);
     if away >= 1. && !backup_failed {
-        ui.notify(format!("Welcome back! +{} eggs", fmt(away)));
+        let duration = if paid == g.offline_cap() {
+            format!("{}h limit reached", paid / 3600)
+        } else if paid >= 3600 {
+            format!("{}h {}m", paid / 3600, paid / 60 % 60)
+        } else {
+            format!("{}m {}s", paid / 60, paid % 60)
+        };
+        ui.notify(format!(
+            "Offline pay   /   {duration}   /   +{} eggs",
+            fmt(away)
+        ));
     }
     let mut elapsed = 0.;
+    let mut next_egg_goal = honors::next_egg_goal(&ui.honors, g.total);
     let mut pending_purchase = false;
     let mut prior = get_time();
     let mut last_draw = f64::NEG_INFINITY;
@@ -133,38 +146,60 @@ async fn run() {
         let hunts = g.coop.wins;
         let flock = g.coop.flock();
         let before = (g.boss_wins, g.boss_losses, g.resets);
+        let ready = g.adventures.ready();
         g.tick(&p, dt);
-        let click = is_mouse_button_pressed(MouseButton::Left);
-        let key = is_key_pressed(KeyCode::Space) && g.coop.remaining <= 0.;
+        if g.adventures.ready() > ready && !g.busy() {
+            ui.notify("Treasure is ready! Open Adventures to collect.".into());
+        }
+        let (mx, my) = mouse_position();
+        ui.pointer = (((mx - left) / scale) as i32, ((my - top) / scale) as i32);
+        let escape = is_key_pressed(KeyCode::Escape);
+        let quit = is_quit_requested() || (escape && ui.escape(time));
+        let direction = i32::from(is_key_down(KeyCode::Right) || is_key_down(KeyCode::D))
+            - i32::from(is_key_down(KeyCode::Left) || is_key_down(KeyCode::A));
+        #[cfg(feature = "sound")]
+        let caught = ui.catch_count();
+        pending_purchase |= ui.advance_catch(&mut g, &p, dt, direction);
+        #[cfg(feature = "sound")]
+        if !g.mute && ui.catch_count() > caught {
+            macroquad::audio::play_sound_once(&sound);
+        }
+        let click = !escape && is_mouse_button_pressed(MouseButton::Left);
+        let key = !escape
+            && is_key_pressed(KeyCode::Space)
+            && g.coop.remaining <= 0.
+            && !ui.wardrobe_open();
         if click || key {
-            let (x, y) = mouse_position();
-            let (x, y) = if key {
-                (340, 350)
-            } else {
-                (((x - left) / scale) as i32, ((y - top) / scale) as i32)
+            let (x, y) = if key { ui.space_target() } else { ui.pointer };
+            let purchases = |g: &Game| {
+                (
+                    g.mute,
+                    g.skills,
+                    g.coop.look,
+                    g.coop.buddy,
+                    g.coop.training,
+                    g.adventures,
+                    g.mail.replies,
+                    g.basket.style,
+                    g.worn.clone(),
+                )
             };
-            let previous = (
-                g.eggs,
-                g.mute,
-                g.skills,
-                g.coop.look,
-                g.coop.buddy,
-                g.coop.training,
-            );
+            let eggs = g.eggs;
+            let previous = purchases(&g);
             ui.input(&mut g, &p, &items, x, y);
-            pending_purchase |= g.eggs < previous.0
-                || g.mute != previous.1
-                || g.skills != previous.2
-                || g.coop.look != previous.3
-                || g.coop.buddy != previous.4
-                || g.coop.training != previous.5;
+            pending_purchase |= g.eggs < eggs || purchases(&g) != previous;
             #[cfg(feature = "sound")]
             if !g.mute {
                 macroquad::audio::play_sound_once(&sound)
             }
         }
-        if let Some(message) = g.collect(&ui.honors) {
-            ui.notify(message)
+        if click || key || g.total >= next_egg_goal {
+            if let Some(message) = g.collect(&ui.honors) {
+                ui.notify(message)
+            }
+            if g.total >= next_egg_goal {
+                next_egg_goal = honors::next_egg_goal(&ui.honors, g.total);
+            }
         }
         if g.coop.wins != hunts {
             pending_purchase = true;
@@ -191,7 +226,6 @@ async fn run() {
         if trial && g.timer <= 0. && g.rush <= 0. {
             ui.notify("Time ran out. Try again for free!".into())
         }
-        let quit = is_quit_requested() || is_key_pressed(KeyCode::Escape);
         if elapsed > 2. || quit || pending_purchase {
             pending_purchase = false;
             if let Err(e) = save(&g) {
@@ -203,7 +237,7 @@ async fn run() {
             break;
         }
         // Keep polling inputs every frame, but avoid redundant uploads on fast displays.
-        if click || key || time - last_draw >= 1. / 120. {
+        if click || key || escape || time - last_draw >= 1. / 120. {
             let frame_dt = if last_draw.is_finite() {
                 time - last_draw
             } else {
@@ -271,10 +305,10 @@ mod tests {
         assert_eq!(g.eggs, 0.);
         g.tick(&p, 60.);
         assert_eq!(g.eggs, 60.);
-        g.eggs = 1e9;
+        g.eggs = 1e10;
         g.upgrade();
         assert_eq!(g.eps(&p), 2.);
-        assert_eq!(g.goal(), 1e10);
+        assert_eq!(g.goal(), 1e11);
         g.n[0] = 10;
         assert_eq!(g.eps(&p), 40.);
         g.tick(&p, 1e6);
@@ -282,6 +316,49 @@ mod tests {
         g.buy(&p, 1, 2);
         assert!(g.eggs < g.quote(&p, 1, 0).1)
     }
+    #[test]
+    fn realm_upgrade_charges_the_displayed_price_only_after_confirmation() {
+        let p = producers();
+        let items = clothes();
+        let mut ui = ui::Ui::new(0, &items);
+        let mut g = Game {
+            n: vec![0; p.len()],
+            ..Default::default()
+        };
+        let upgrade = |g: &mut Game, ui: &mut ui::Ui| ui.input(g, &p, &items, 520, 650);
+        g.earn(1e9);
+        assert_eq!(g.payout(), 0);
+        assert_eq!(fmt(g.goal()), "10B");
+        upgrade(&mut g, &mut ui);
+        upgrade(&mut g, &mut ui);
+        assert_eq!((g.tier, g.eggs), (0, 1e9));
+        g.earn(9e9 + 25.);
+        upgrade(&mut g, &mut ui);
+        assert_eq!((g.tier, g.eggs), (0, 1e10 + 25.));
+        upgrade(&mut g, &mut ui);
+        assert_eq!((g.tier, g.eggs), (1, 25.));
+        assert_eq!(fmt(g.goal()), "100B");
+    }
+
+    #[test]
+    fn realm_prices_stay_finite_and_payable_through_the_final_tier() {
+        let mut g = Game::default();
+        for tier in 0..MAX_TIER {
+            let cost = g.goal();
+            assert!(cost.is_finite());
+            g.eggs = cost.next_down();
+            g.upgrade();
+            assert_eq!(g.tier, tier);
+            g.eggs = cost;
+            g.upgrade();
+            assert_eq!((g.tier, g.eggs), (tier + 1, 0.));
+            assert!(g.goal() > cost && g.goal().is_finite());
+        }
+        g.eggs = f64::MAX;
+        g.upgrade();
+        assert_eq!((g.tier, g.eggs), (MAX_TIER, f64::MAX));
+    }
+
     #[test]
     fn wardrobe() {
         let p = producers();
@@ -369,7 +446,7 @@ mod tests {
         assert_eq!(g.owned.len(), items.len());
         let realms: std::collections::BTreeSet<_> = (0..24).map(|t| art::scene(t).0).collect();
         assert_eq!(realms.len(), 24);
-        assert_eq!(fmt(g.goal()), "100No");
+        assert_eq!(fmt(g.goal()), "1Dc");
     }
     #[test]
     fn honors_and_legacy_save() {

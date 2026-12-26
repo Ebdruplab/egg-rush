@@ -15,6 +15,13 @@ pub const BOSSES: [(&str, u32, u32); 12] = [
     ("Dread Rooster", 0xdc692b, 0xffdb51),
 ];
 pub const BATTLE_SECONDS: f64 = 20.;
+const FIRST_PRESTIGE_GOAL: f64 = 1_000_000_000_000.;
+
+// Count completed resets, independent of how many feathers each one paid.
+pub fn prestige_goal(resets: u32) -> f64 {
+    FIRST_PRESTIGE_GOAL * (f64::from(resets) + 1.).powi(2)
+}
+
 impl Game {
     pub fn bonus(&self) -> f64 {
         (1. + self.medals.len() as f64 * 0.01)
@@ -90,14 +97,12 @@ impl Game {
                 * if self.has(Skill::Spoils) { 2. } else { 1. };
             self.earn(self.loot);
             self.boss_wins = self.boss_wins.saturating_add(1);
+            self.mail.record(crate::mail::Task::Boss, 1);
         }
     }
     pub fn payout(&self) -> u64 {
-        if self.run_eggs < 1e9 {
-            return 0;
-        }
-        let mut feathers = 1;
-        let mut threshold: f64 = 1e10;
+        let mut feathers = 0;
+        let mut threshold = prestige_goal(self.resets);
         while threshold.is_finite() && self.run_eggs >= threshold {
             feathers += 1;
             threshold *= 10.;
@@ -106,12 +111,7 @@ impl Game {
     }
     pub fn prestige(&mut self) -> bool {
         let reward = self.payout();
-        if self.coop.remaining > 0.
-            || reward == 0
-            || self.battle > 0.
-            || self.timer > 0.
-            || self.rush > 0.
-        {
+        if reward == 0 || self.busy() {
             return false;
         }
         self.feathers = self.feathers.saturating_add(reward);
@@ -192,16 +192,68 @@ mod tests {
         assert_eq!(loaded.boss_wins, 12);
     }
     #[test]
+    fn prestige_counts_run_earnings_and_resets_the_milestones() {
+        let mut g = fresh();
+        g.earn(1e12 - 1.);
+        g.upgrade();
+        assert_eq!(g.payout(), 0);
+        assert!(!g.prestige());
+        g.earn(1.);
+        assert!(g.eggs < 1e12);
+        assert_eq!(g.payout(), 1);
+        g.earn(9e12 - 1.);
+        assert_eq!(g.payout(), 1);
+        g.earn(1.);
+        assert_eq!(g.payout(), 2);
+        g.earn(9e13);
+        assert_eq!(g.payout(), 3);
+        assert!(g.prestige());
+        assert_eq!((g.payout(), g.feathers), (0, 3));
+        g.earn(1e9);
+        assert!(!g.prestige());
+    }
+
+    #[test]
+    fn prestige_cost_tracks_completed_resets_across_saves() {
+        let p = producers();
+        let items = clothes();
+        let mut ui = Ui::new(0, &items);
+        let mut g = fresh();
+        for (i, goal) in [1e12_f64, 4e12, 9e12, 16e12, 25e12].into_iter().enumerate() {
+            g = Game::decode(&g.encode(), &p).unwrap();
+            assert_eq!(g.resets, i as u32);
+            assert_eq!(prestige_goal(g.resets), goal);
+            g.earn(goal - 1.);
+            ui.input(&mut g, &p, &items, 520, 30);
+            ui.input(&mut g, &p, &items, 850, 650);
+            ui.input(&mut g, &p, &items, 850, 525);
+            assert_eq!(g.resets, i as u32);
+            assert_eq!(g.payout(), 0);
+            g.earn(1.);
+            assert_eq!(g.payout(), 1);
+            g.earn(9. * goal);
+            assert_eq!(g.payout(), 2);
+            ui.input(&mut g, &p, &items, 850, 525);
+            assert_eq!(g.resets, i as u32 + 1);
+            assert_eq!(g.feathers, 2 * (i as u64 + 1));
+            assert_eq!(g.run_eggs, 0.);
+        }
+        assert!(prestige_goal(u32::MAX).is_finite());
+    }
+
+    #[test]
     fn legacy_rewards_and_explicit_prestige() {
         let p = producers();
         let items = clothes();
         let honors = catalog(&items);
         let mut g = fresh();
         assert!(!g.prestige());
-        g.earn(1e10);
+        let crown = items.iter().find(|i| i.id == "crown").unwrap();
+        g.earn(10. * FIRST_PRESTIGE_GOAL);
         g.upgrade();
         g.n[0] = 100;
-        g.wear(items.iter().find(|i| i.id == "crown").unwrap());
+        g.wear(crown);
+        assert_eq!(g.worn[3], "crown");
         let legacy = g.encode().lines().take(4).collect::<Vec<_>>().join("\n");
         let mut g = Game::decode(&legacy, &p).unwrap();
         g.collect(&honors);

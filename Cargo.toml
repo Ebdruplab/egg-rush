@@ -1,9 +1,9 @@
 [package]
 name = "egg-rush"
-version = "1.0.0"
+version = "1.0.4"
 edition = "2021"
-authors = ["placeholder <placeholder@mail.com>"]
-description = "Medieval chicken clicker with 24 realms and 320 achievements"
+authors = ["kris9854 <kris9854@gmail.com>"]
+description = "Chicken clicker with 24 realms and 320 achievements"
 
 [dependencies]
 macroquad = "=0.4.14"

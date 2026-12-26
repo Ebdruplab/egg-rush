@@ -1,10 +1,11 @@
-use crate::skills::Skill;
+use crate::{mail::Task, skills::Skill};
 use std::{
     collections::BTreeSet,
     fs,
     time::{SystemTime, UNIX_EPOCH},
 };
 pub const MAX_TIER: u32 = 298;
+const FIRST_REALM_COST: f64 = 10_000_000_000.;
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -196,6 +197,9 @@ pub fn clothes() -> Vec<Item> {
 #[derive(Default)]
 pub struct Game {
     pub coop: crate::coop::Coop,
+    pub adventures: crate::adventures::Adventures,
+    pub mail: crate::mail::Mail,
+    pub basket: crate::egg_catch::Record,
     pub eggs: f64,
     pub total: f64,
     pub taps: u64,
@@ -231,34 +235,40 @@ pub struct Game {
     pub loot: f64,
     pub play_secs: f64,
     pub peak_rate: f64,
-    pub offline: f64,
+    pub away_seconds: u64,
 }
 impl Game {
     pub fn goal(&self) -> f64 {
-        1e9 * 10f64.powi(self.tier as i32)
+        FIRST_REALM_COST * 10f64.powi(self.tier as i32)
+    }
+    fn normal_boost(&self) -> f64 {
+        self.bonus() * 2f64.powi(self.tier as i32) * (1. + self.wins as f64 * 0.1)
     }
     pub fn boost(&self) -> f64 {
-        self.bonus()
-            * 2f64.powi(self.tier as i32)
-            * (1. + self.wins as f64 * 0.1)
-            * if self.rush > 0. { 3. } else { 1. }
+        self.normal_boost() * if self.rush > 0. { 3. } else { 1. }
     }
     // These bonuses are common to every farm. Compute them once per income
     // calculation, since a single frame can request several independent quotes.
-    fn producer_bonus(&self) -> f64 {
+    fn producer_bonus(&self, boost: f64) -> f64 {
         self.coop.factor(1)
             * (if self.has(Skill::Feed) { 1.25 } else { 1. })
             * (if self.has(Skill::Bounty) { 2. } else { 1. })
-            * self.boost()
+            * boost
     }
     fn output(rate: f64, count: u32, bonus: f64) -> f64 {
         rate * bonus * 2f64.powi((count / 10) as i32)
     }
     pub fn unit(&self, p: &[Producer], i: usize) -> f64 {
-        Self::output(p[i].rate, self.n[i], self.producer_bonus())
+        Self::output(p[i].rate, self.n[i], self.producer_bonus(self.boost()))
     }
     pub fn eps(&self, p: &[Producer]) -> f64 {
-        let bonus = self.producer_bonus();
+        self.production(p, self.boost())
+    }
+    pub fn normal_eps(&self, p: &[Producer]) -> f64 {
+        self.production(p, self.normal_boost())
+    }
+    fn production(&self, p: &[Producer], boost: f64) -> f64 {
+        let bonus = self.producer_bonus(boost);
         self.n
             .iter()
             .enumerate()
@@ -276,6 +286,12 @@ impl Game {
         self.run_eggs = (self.run_eggs + v).min(f64::MAX);
         self.eggs = (self.eggs + v).min(f64::MAX);
         self.total = (self.total + v).min(f64::MAX)
+    }
+    pub fn collect_offline(&mut self, p: &[Producer]) -> (u64, f64) {
+        let paid = std::mem::take(&mut self.away_seconds).min(self.offline_cap());
+        let eggs = (paid as f64 * self.normal_eps(p)).min(f64::MAX);
+        self.earn(eggs);
+        (paid, eggs)
     }
     pub fn quote(&self, p: &[Producer], i: usize, mode: usize) -> (u32, f64) {
         let first = p[i].cost * self.coop.factor(11) * price_multiplier(self.n[i]);
@@ -307,7 +323,8 @@ impl Game {
         let (n, c) = self.quote(p, i, mode);
         if self.eggs >= c {
             self.eggs -= c;
-            self.n[i] += n
+            self.n[i] += n;
+            self.mail.record(Task::Build, n);
         }
     }
     pub fn wear(&mut self, v: &Item) {
@@ -338,6 +355,9 @@ impl Game {
     pub fn target(&self) -> u32 {
         20 + self.wins.min(20)
     }
+    pub fn streak_window(&self) -> f64 {
+        self.coop.perk(3) + if self.has(Skill::Patience) { 2.5 } else { 1.3 }
+    }
     pub fn start(&mut self) {
         if self.coop.remaining <= 0. && self.battle <= 0. && self.timer <= 0. && self.rush <= 0. {
             self.timer = self.trial_seconds();
@@ -349,6 +369,8 @@ impl Game {
         self.streak = self.streak.saturating_add(1);
         self.best = self.best.max(self.streak);
         self.taps = self.taps.saturating_add(1);
+        self.mail.record(Task::Tap, 1);
+        self.mail.record(Task::Streak, self.streak);
         let v = self.tap(p);
         self.earn(v);
         self.strike(p);
@@ -357,6 +379,7 @@ impl Game {
             if self.hits >= self.target() {
                 self.timer = 0.;
                 self.wins = self.wins.saturating_add(1);
+                self.mail.record(Task::Trial, 1);
                 self.rush = self.coop.perk(7) + if self.has(Skill::Golden) { 60. } else { 30. }
             }
         }
@@ -365,9 +388,10 @@ impl Game {
     pub fn tick(&mut self, p: &[Producer], dt: f64) {
         self.play_secs += dt;
         self.coop.tick(dt);
+        self.adventures.tick(dt);
         self.tick_battle(dt);
         self.gap += dt;
-        if self.gap > self.coop.perk(3) + if self.has(Skill::Patience) { 2.5 } else { 1.3 } {
+        if self.gap > self.streak_window() {
             self.streak = 0
         }
         let dt = dt.min(self.offline_cap() as f64);
@@ -382,7 +406,7 @@ impl Game {
     }
     pub fn encode(&self) -> String {
         format!(
-            "{} {} {} {} {} {} {} {}\n{}\n{}\n{}\nv3 {} {} {} {} {} {} {} {} {}\n{}\n{}\n",
+            "{} {} {} {} {} {} {} {}\n{}\n{}\n{}\nv3 {} {} {} {} {} {} {} {} {}\n{}\n{}\n{}\n{}\n{}\n",
             now(),
             self.eggs,
             self.total,
@@ -408,7 +432,10 @@ impl Game {
             self.peak_rate,
             self.skills,
             self.medals.iter().cloned().collect::<Vec<_>>().join("|"),
-            self.coop.save()
+            self.coop.save(),
+            self.adventures.save(),
+            self.mail.save(),
+            self.basket.save()
         )
     }
     pub fn decode(text: &str, p: &[Producer]) -> Option<Self> {
@@ -480,6 +507,13 @@ impl Game {
                 .collect();
             if let Some(line) = l.next() {
                 g.coop = crate::coop::Coop::load(line)?;
+                if let Some(trips) = l.next() {
+                    g.adventures = crate::adventures::Adventures::load(trips, &g.coop)?;
+                    if let Some(mail) = l.next().filter(|s| !s.trim().is_empty()) {
+                        g.mail = crate::mail::Mail::load(mail)?;
+                        g.basket = crate::egg_catch::Record::load(l.next()?, g.mail.stamps())?;
+                    }
+                }
             }
             if [g.run_eggs, g.play_secs, g.peak_rate]
                 .iter()
@@ -496,8 +530,10 @@ impl Game {
             return None;
         }
         g.gap = 5.;
-        g.offline = now().saturating_sub(time).min(g.offline_cap()) as f64;
-        g.coop.cooldown = (g.coop.cooldown - g.offline).max(0.);
+        // The earnings cap only limits eggs. Timers use the full absence.
+        g.away_seconds = now().saturating_sub(time);
+        g.coop.cooldown = (g.coop.cooldown - g.away_seconds as f64).max(0.);
+        g.adventures.tick(g.away_seconds as f64);
         Some(g)
     }
 }

@@ -6,7 +6,7 @@ pub const NODES: [(&str, &str); 12] = [
     ("Rich Feed", "Farm rate +25%"),
     ("Talons", "Damage +25%"),
     ("Patience", "2.5s streak gap"),
-    ("Night Shift", "16h offline cap"),
+    ("Night Shift", "Offline 8h to 16h"),
     ("Quick Fury", "5s cooldown"),
     ("Flurry", "8x streak cap"),
     ("Golden Hour", "60s gold rush"),
@@ -74,11 +74,8 @@ impl Game {
         self.coop.perk(9) + if self.has(Skill::Champion) { 18. } else { 12. }
     }
     pub fn offline_cap(&self) -> u64 {
-        if self.has(Skill::Night) {
-            57600
-        } else {
-            28800
-        }
+        let hours = if self.has(Skill::Night) { 16 } else { 8 };
+        hours * 3600
     }
 }
 
@@ -107,13 +104,44 @@ mod tests {
         assert!(!g.learn(1));
         assert_eq!(g.bonus(), bonus);
         assert_eq!(g.tap(&p), bonus * 1.5);
-        g.earn(1e9);
+        g.earn(crate::progression::prestige_goal(g.resets));
         assert!(g.prestige());
         let h = Game::decode(&g.encode(), &p).unwrap();
         assert_eq!(h.available(), 1);
         assert!(h.learned(0) && h.learned(3));
         assert!(!h.learned(1));
     }
+    #[test]
+    fn night_shift_only_pays_for_extra_time_away() {
+        let p = producers();
+        let mut g = Game {
+            n: vec![0; p.len()],
+            feathers: 3,
+            ..Default::default()
+        };
+        g.n[0] = 1;
+        assert!(g.learn(super::Skill::Feed as usize));
+        let rate = g.normal_eps(&p);
+        for limit in [8, 16] {
+            if limit == 16 {
+                assert!(g.learn(super::Skill::Night as usize));
+            }
+            assert_eq!(g.normal_eps(&p), rate);
+            for hours in [0, 2, 8, 10, 16, 24] {
+                let mut loaded = Game::decode(&g.encode(), &p).unwrap();
+                loaded.away_seconds = hours * 3600;
+                let seconds = hours.min(limit) * 3600;
+                let eggs = seconds as f64 * rate;
+                assert_eq!(loaded.collect_offline(&p), (seconds, eggs));
+                assert_eq!(loaded.collect_offline(&p), (0, 0.));
+                assert_eq!(
+                    (loaded.eggs, loaded.run_eggs, loaded.total),
+                    (eggs, eggs, eggs)
+                );
+            }
+        }
+    }
+
     #[test]
     fn full_tree() {
         let p = producers();
@@ -169,7 +197,7 @@ mod tests {
         assert_eq!(g.available(), 8);
         g.learn(2);
         g.learn(5);
-        ui.input(&mut g, &p, &items, 1010, 432);
+        ui.input(&mut g, &p, &items, 860, 325);
         ui.draw(&g, &p, &items, 0., 0.);
         ui.img.save("target/tree.png").unwrap();
     }

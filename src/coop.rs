@@ -137,6 +137,7 @@ impl Game {
         if self.coop.caught == 5 {
             let before = self.coop.flock();
             self.coop.wins = self.coop.wins.saturating_add(1);
+            self.mail.record(crate::mail::Task::Hunt, 1);
             if before == 0 && self.coop.flock() > before {
                 self.coop.buddy = self.coop.flock();
             }
@@ -242,7 +243,7 @@ mod tests {
         assert_eq!(g.bonus(), 1.3);
         ui.input(&mut g, &p, &items, 950, 485);
         assert_eq!(g.coop.look, 15);
-        g.earn(1e9);
+        g.earn(crate::progression::prestige_goal(g.resets));
         assert!(g.prestige());
         let mut loaded = Game::decode(&g.encode(), &p).unwrap();
         assert_eq!(
